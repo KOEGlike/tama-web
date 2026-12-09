@@ -28,5 +28,14 @@
 		"tailwindcss": "^4.3.5",
 		"typescript": "^6.0.3",
 		"vite": "^8.3.8"
+	},
+	"dependencies": {
+		"@threlte/core": "^8.7.0",
+		"@threlte/extras": "^9.23.1",
+		"@threlte/gltf": "^3.1.0"
+	},
+	"allowScripts": {
+		"sharp@0.34.5": true,
+		"sharp@0.35.6": true
 	}
 }
