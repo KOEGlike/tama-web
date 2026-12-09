@@ -32,7 +32,9 @@
 	"dependencies": {
 		"@threlte/core": "^8.7.0",
 		"@threlte/extras": "^9.23.1",
-		"@threlte/gltf": "^3.1.0"
+		"@threlte/gltf": "^3.1.0",
+		"@types/three": "^0.187.0",
+		"three": "^0.187.0"
 	},
 	"allowScripts": {
 		"sharp@0.34.5": true,
