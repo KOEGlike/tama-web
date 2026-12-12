@@ -1,6 +1,7 @@
 <!--
-  Full-screen Conway's Game of Life background: white cells on black, with a
-  faint white grid between them. Sizes scale with the screen (see constants).
+  Full-screen Conway's Game of Life background: light cells on black, softly
+  blurred, with an optional grid (blurred along with the cells). Sizes scale with the screen
+  (see constants).
   Put it before the 3D canvas in the page; it sits behind everything and
   ignores the mouse.
 -->
@@ -9,13 +10,17 @@
   /** Cell size as a fraction of the screen's SHORTER side.
    *  0.025 → 40 cells across a phone's width or a laptop's height. */
   const CELL_TO_SCREEN_RATIO = 0.025;
+  /** Draw grid lines between the cells (blurred together with them). */
+  const SHOW_GRID = true;
   /** Grid line thickness as a fraction of the cell size (at least 1 device pixel). */
   const DIVIDER_TO_CELL_RATIO = 0.06;
+  /** Blur radius as a fraction of the cell size (0 = sharp). */
+  const BLUR_TO_CELL_RATIO = 1.05;
   /** Milliseconds per generation. */
-  const STEP_MS = 2000;
+  const STEP_MS = 4000;
   /** Every time a cell changes, it picks a random fade duration in this
    *  range (ms) ... */
-  const FADE_MS: [number, number] = [150, 450];
+  const FADE_MS: [number, number] = [150, 1000];
   /** ... and waits a random delay in this range (ms) before it starts, so
    *  cells don't all change at once. Keep delay + duration ≤ STEP_MS for
    *  each generation to settle; longer gives a dreamier, trailing look. */
@@ -24,13 +29,15 @@
   const SEED_DENSITY = 0.15;
 
   /** Hex colours (#rrggbb): cells blend between these while fading. */
-  const ALIVE_COLOR = "#c9c9c9";
+  const ALIVE_COLOR = "#858585";
   const DEAD_COLOR = "#000000";
-  /** Drawn over black, so this ends up as a dark grey grid. */
-  const GRID_COLOR = "rgba(255, 255, 255, 0.12)";
+  /** Grid line colour (opaque: lines look the same over live and dead cells). */
+  const GRID_COLOR = "#858585";
   // ---------------------------------------------------------------------------
 
   let canvas: HTMLCanvasElement;
+  let gridCanvas = $state<HTMLCanvasElement>();
+  let layers: HTMLDivElement; // cells + grid, blurred as one image
 
   $effect(() => {
     const ctx = canvas.getContext("2d")!;
@@ -41,7 +48,6 @@
     let cols = 0;
     let rows = 0;
     let cell = 0; // device pixels
-    let divider = 0; // device pixels
     let grid = new Uint8Array(0);
     let next = new Uint8Array(0);
     let shade = new Float32Array(0); // 0 = dead colour … 1 = alive colour, eases toward grid
@@ -61,7 +67,8 @@
 
       // Whole device pixels keep every cell and line crisp.
       cell = Math.max(3, Math.round(Math.min(w, h) * CELL_TO_SCREEN_RATIO));
-      divider = Math.max(1, Math.round(cell * DIVIDER_TO_CELL_RATIO));
+      // CSS blur is in CSS pixels; scale it with the cell so it looks the same everywhere.
+      layers.style.filter = `blur(${((cell / dpr) * BLUR_TO_CELL_RATIO).toFixed(2)}px)`;
 
       const newCols = Math.ceil(w / cell);
       const newRows = Math.ceil(h / cell);
@@ -93,6 +100,19 @@
         if (rows > oldRows) seed(0, oldRows, cols, rows);
       }
       drawAll();
+      drawGrid(w, h);
+    }
+
+    // Separate canvas above the cells: lines on every cell edge.
+    function drawGrid(w: number, h: number) {
+      if (!gridCanvas) return;
+      gridCanvas.width = w;
+      gridCanvas.height = h;
+      const g = gridCanvas.getContext("2d")!;
+      const line = Math.max(1, Math.round(cell * DIVIDER_TO_CELL_RATIO));
+      g.fillStyle = GRID_COLOR;
+      for (let x = 0; x <= cols; x++) g.fillRect(x * cell, 0, line, h);
+      for (let y = 0; y <= rows; y++) g.fillRect(0, y * cell, w, line);
     }
 
     function seed(x0: number, y0: number, x1: number, y1: number) {
@@ -158,19 +178,11 @@
       const t = smooth(shade[i]);
       const [r, g, b] = dead.map((d, k) => Math.round(d + (alive[k] - d) * t));
       ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-      // Each cell is inset by the divider, leaving the grid lines between them.
-      ctx.fillRect(
-        (i % cols) * cell + divider,
-        Math.floor(i / cols) * cell + divider,
-        cell - divider,
-        cell - divider,
-      );
+      ctx.fillRect((i % cols) * cell, Math.floor(i / cols) * cell, cell, cell);
     }
 
     function drawAll() {
       ctx.fillStyle = DEAD_COLOR;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = GRID_COLOR;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       for (let i = 0; i < grid.length; i++) drawCell(i);
     }
@@ -233,8 +245,17 @@
   });
 </script>
 
-<canvas
-  bind:this={canvas}
-  class="pointer-events-none fixed inset-0 h-full w-full"
+<!-- The backdrop stops the blurred edges from fading into the page's white. -->
+<div
+  class="pointer-events-none fixed inset-0"
+  style:background={DEAD_COLOR}
   aria-hidden="true"
-></canvas>
+>
+  <div bind:this={layers} class="absolute inset-0">
+    <canvas bind:this={canvas} class="absolute inset-0 h-full w-full"></canvas>
+    {#if SHOW_GRID}
+      <canvas bind:this={gridCanvas} class="absolute inset-0 h-full w-full"
+      ></canvas>
+    {/if}
+  </div>
+</div>
