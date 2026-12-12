@@ -32,6 +32,14 @@
    *  cells don't all change at once. Keep delay + duration ≤ STEP_MS for
    *  each generation to settle; longer gives a dreamier, trailing look. */
   const FADE_DELAY_MS: [number, number] = [0, 250];
+  /** Scrolling speeds the whole simulation up (generations and fades):
+   *  extra speed per screen-height scrolled per second ... */
+  const SCROLL_SPEEDUP = 6;
+  /** ... up to this many times normal speed ... */
+  const MAX_SPEEDUP = 12;
+  /** ... and back to normal this quickly after scrolling stops (per second;
+   *  higher = sooner). */
+  const SPEEDUP_DECAY = 3;
   /** Share of cells alive when seeding. */
   const SEED_DENSITY = 0.15;
 
@@ -318,16 +326,34 @@
     resize();
 
     let frame = 0;
-    let lastStep = performance.now();
-    let lastFrame = lastStep;
+    let lastFrame = performance.now();
+    let simTime = 0; // ms of simulation time: runs faster while scrolling
+    let lastStep = 0;
+    let speed = 1;
+    let lastScroll = window.scrollY;
     function loop(now: number) {
-      if (now - lastStep >= STEP_MS) {
-        lastStep = now;
+      // Cap dt so a backgrounded tab doesn't jump on return.
+      const dt = Math.min(now - lastFrame, 100);
+      lastFrame = now;
+
+      // Scroll speed in screen heights per second → target speed-up.
+      const scrolled = Math.abs(window.scrollY - lastScroll) / window.innerHeight;
+      lastScroll = window.scrollY;
+      const scrollRate = dt > 0 ? scrolled / (dt / 1000) : 0;
+      const target = Math.min(MAX_SPEEDUP, 1 + scrollRate * SCROLL_SPEEDUP);
+      // Speed up at once, ease back down.
+      speed =
+        target > speed
+          ? target
+          : target + (speed - target) * Math.exp((-SPEEDUP_DECAY * dt) / 1000);
+
+      const simDt = dt * speed;
+      simTime += simDt;
+      if (simTime - lastStep >= STEP_MS) {
+        lastStep = simTime;
         step();
       }
-      // Cap dt so a backgrounded tab doesn't jump on return.
-      if (fade(Math.min(now - lastFrame, 100))) render();
-      lastFrame = now;
+      if (fade(simDt)) render();
       frame = requestAnimationFrame(loop);
     }
     if (reducedMotion) {
