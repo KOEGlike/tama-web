@@ -6,7 +6,7 @@
   ignores the mouse.
 
   The simulation and fades run on the CPU; a WebGL shader draws the cells and
-  grid through the lens, so only one byte per cell is uploaded per frame.
+  grid through the lens, so only two bytes per cell are uploaded per frame.
 -->
 <script lang="ts">
   // ---- Tweak me -------------------------------------------------------------
@@ -35,8 +35,12 @@
   /** Share of cells alive when seeding. */
   const SEED_DENSITY = 0.15;
 
-  /** Hex colours (#rrggbb): cells blend between these while fading. */
+  /** Hex colours (#rrggbb): cells blend between these while fading. Each
+   *  cell picks one of the two alive colours when it's born. */
   const ALIVE_COLOR = "#324d79";
+  const ALIVE_COLOR_2 = "#6a89bd";
+  /** Share of newborn cells that get ALIVE_COLOR_2 (0 … 1). */
+  const ALIVE_COLOR_2_SHARE = 0.5;
   const DEAD_COLOR = "#08254c";
   /** Grid line colour (opaque: lines look the same over live and dead cells). */
   const GRID_COLOR = "#858585";
@@ -48,12 +52,12 @@
 
   const FRAGMENT = `#version 300 es
     precision highp float;
-    uniform sampler2D u_shade; // cols × rows, 0..1 per cell
+    uniform sampler2D u_shade; // cols × rows: r = shade 0..1, g = 1 for the 2nd colour
     uniform vec2 u_res;        // canvas size, device px
     uniform float u_cell;      // cell size at the centre, device px
     uniform float u_line;      // grid line width, device px (0 = no grid)
     uniform float u_strength;  // fish-eye strength
-    uniform vec3 u_dead, u_alive, u_grid;
+    uniform vec3 u_dead, u_alive, u_alive2, u_grid;
     out vec4 o;
 
     void main() {
@@ -68,9 +72,9 @@
       vec2 cellPos = src / u_cell;
       ivec2 size = textureSize(u_shade, 0);
       ivec2 idx = ivec2(mod(floor(cellPos), vec2(size))); // board wraps around
-      float s = texelFetch(u_shade, idx, 0).r;
-      s = s * s * (3.0 - 2.0 * s); // ease in-out
-      vec3 colour = mix(u_dead, u_alive, s);
+      vec2 cell = texelFetch(u_shade, idx, 0).rg;
+      float s = cell.r * cell.r * (3.0 - 2.0 * cell.r); // ease in-out
+      vec3 colour = mix(u_dead, mix(u_alive, u_alive2, cell.g), s);
 
       if (u_line > 0.0) {
         vec2 f = fract(cellPos) * u_cell;
@@ -124,6 +128,7 @@
       [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
     gl.uniform3fv(uniform("u_dead"), hex(DEAD_COLOR));
     gl.uniform3fv(uniform("u_alive"), hex(ALIVE_COLOR));
+    gl.uniform3fv(uniform("u_alive2"), hex(ALIVE_COLOR_2));
     gl.uniform3fv(uniform("u_grid"), hex(GRID_COLOR));
     gl.uniform1f(uniform("u_strength"), FISHEYE_STRENGTH);
     gl.uniform1i(uniform("u_shade"), 0);
@@ -137,7 +142,8 @@
     let goal = new Uint8Array(0); // the state the current fade timing was rolled for
     let wait = new Float32Array(0); // ms left before the fade starts
     let rate = new Float32Array(0); // shade change per ms
-    let bytes = new Uint8Array(0); // shade as 0..255, uploaded to the texture
+    let tint = new Uint8Array(0); // 1 = this cell uses ALIVE_COLOR_2 (picked at birth)
+    let bytes = new Uint8Array(0); // shade + tint as 0..255 pairs, uploaded to the texture
     const history: number[] = []; // fingerprints of recent generations
     let stuckSteps = 0;
 
@@ -171,6 +177,7 @@
       const oldRows = rows;
       const oldShade = shade;
       const oldGoal = goal;
+      const oldTint = tint;
       cols = newCols;
       rows = newRows;
       grid = new Uint8Array(cols * rows);
@@ -179,7 +186,9 @@
       goal = new Uint8Array(cols * rows);
       wait = new Float32Array(cols * rows);
       rate = new Float32Array(cols * rows).fill(1);
-      bytes = new Uint8Array(cols * rows);
+      tint = new Uint8Array(cols * rows);
+      for (let i = 0; i < tint.length; i++) tint[i] = pickTint();
+      bytes = new Uint8Array(cols * rows * 2);
 
       if (old.length === 0) {
         seed(0, 0, cols, rows);
@@ -190,12 +199,15 @@
             grid[y * cols + x] = old[y * oldCols + x];
             shade[y * cols + x] = oldShade[y * oldCols + x];
             goal[y * cols + x] = oldGoal[y * oldCols + x];
+            tint[y * cols + x] = oldTint[y * oldCols + x];
           }
         if (cols > oldCols) seed(oldCols, 0, cols, rows);
         if (rows > oldRows) seed(0, oldRows, cols, rows);
       }
       render();
     }
+
+    const pickTint = () => (Math.random() < ALIVE_COLOR_2_SHARE ? 1 : 0);
 
     function seed(x0: number, y0: number, x1: number, y1: number) {
       for (let y = y0; y < y1; y++)
@@ -251,16 +263,18 @@
     }
 
     function render() {
-      for (let i = 0; i < shade.length; i++)
-        bytes[i] = Math.round(shade[i] * 255);
+      for (let i = 0; i < shade.length; i++) {
+        bytes[i * 2] = Math.round(shade[i] * 255);
+        bytes[i * 2 + 1] = tint[i] * 255;
+      }
       gl!.texImage2D(
         gl!.TEXTURE_2D,
         0,
-        gl!.R8,
+        gl!.RG8,
         cols,
         rows,
         0,
-        gl!.RED,
+        gl!.RG,
         gl!.UNSIGNED_BYTE,
         bytes,
       );
@@ -279,6 +293,7 @@
         if (goal[i] !== target) {
           // State changed: roll this cell's own delay and speed.
           goal[i] = target;
+          if (target) tint[i] = pickTint(); // newborn: pick its colour
           wait[i] = random(FADE_DELAY_MS);
           rate[i] = 1 / Math.max(1, random(FADE_MS));
         }
