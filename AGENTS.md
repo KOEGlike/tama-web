@@ -24,7 +24,8 @@ Do **not** use `/usr/bin/blender` and do **not** export from Blender's File → 
 What the script does (it never saves the `.blend`):
 - converts every material to Principled BSDF and bakes the PCB layers into a texture;
 - merges every object's and shape key's **active action that is not on an NLA track** into one clip named `MERGED_ANIMATION` (currently `"intro"`);
-- exports with Draco, `export_apply=True`, and `export_merge_animation="NLA_TRACK"`.
+- exports with Draco, `export_apply=True`, and `export_merge_animation="NLA_TRACK"`;
+- exports lights with `export_lights=True` and `export_import_convert_lighting_mode="COMPAT"`. The default physical units (cd / lux) are far too bright in three.js. glTF has no **area lights**, so Blender's area lights are skipped and only appear as empty groups.
 
 ### How to author animations in Blender so they export right
 
@@ -77,14 +78,17 @@ Current API:
 <Tama bind:this={tama} face="sleep" buttons={[0, 1, 0.5]} />
 ```
 
+- `lights` (default `true`): shows or hides the lights exported from Blender (`Light` point light, `Sun` directional), using `visible={lights}`.
 - `face`: `"happy" | "neutral" | "sad" | "sleep"`. Plays that face's clip and stops the previous one. Stopping first matters: the `neutral` clip doesn't key `Face_sad`, and stopping lets three.js restore the old face's scale.
 - `buttons`: `[SW1, SW2, SW3]`, each from 0 (up) to 1 (pressed). It drives the shape key `Key 1` on both meshes of each switch. Switch node names: SW1 `SW-TH_4P-L45-W45-P300-LS4001`, SW2 `…-LS48`, SW3 `…-LS4002`. These change if the meshes are renamed in Blender.
 - `tama.actions` and `tama.mixer` are exported (`bind:this`) for playing clips from outside, e.g. `AnimationDebug.svelte`.
 
 The hand-written parts to carry over:
 1. `useStage`, `useTask` and `useThrelte` in the `@threlte/core` import;
-2. `face` and `buttons` in the `$props()` destructuring and its type;
-3. everything between `// ---- Hand-written: face + button props` and `// ---- end hand-written ----`.
+2. `face`, `buttons` and `lights` in the `$props()` destructuring and its type;
+3. everything between `// ---- Hand-written: face + button props` and `// ---- end hand-written ----`;
+4. `visible={lights}` on the `<T.PointLight name="Light">` and `<T.DirectionalLight name="Sun">`;
+5. the sun's target fix. The generator emits a child `<T.Group position={[0, 0, -1]} />` but never assigns it as `light.target`, so three.js aims the sun at the world origin. The hand-written `oncreate` on that group sets `target.parent.target = target`.
 
 ### Adding a prop for a new clip
 
@@ -106,7 +110,7 @@ If a prop sets a value that a clip also animates (transforms, morph weights), wr
 
 - `npx svelte-check --threshold error` must report 0 errors.
 - The user usually has `vite dev` running on port 5173. Use it and don't start another one.
-- Debug keys in `Scene.svelte`: **Space** plays / pauses `intro`, hold **1/2/3** to press a button, **F** cycles the face. The face is only on the screen after the intro reaches ~4.5 s.
+- Debug keys in `Scene.svelte`: **Space** plays / pauses `intro`, hold **1/2/3** to press a button, **F** cycles the face, **P** toggles the imported lights. The face is only on the screen after the intro reaches ~4.5 s.
 - For screenshots, use headless Firefox via `puppeteer-core` installed in a scratch dir, with `puppeteer.launch({ browser: 'firefox', executablePath: '/usr/bin/firefox', headless: true })`. `firefox --screenshot` fires before the model loads and gives a blank page. Firefox's console only shows `JSHandle@error`, so hook `console.error` with `evaluateOnNewDocument` to read the real message.
 - Metal parts need `scene.environment` (the `RoomEnvironment` in `Scene.svelte`). Without it they render black even with correct materials.
 - Shadows: the generated meshes already `castShadow`/`receiveShadow`. The `DirectionalLight` in `Scene.svelte` casts them, with its shadow camera sized ±12 around the model and a bias set because all materials are double-sided. Keep the light away from the camera's direction, or every shadow hides behind its object. Keep `scene.environmentIntensity` below the light (0.5 vs 2.5), or the environment fills the shadows in.

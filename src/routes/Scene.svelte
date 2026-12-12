@@ -17,8 +17,10 @@
   let tama = $state<ReturnType<typeof Tama>>();
   let face = $state<"happy" | "neutral" | "sad" | "sleep">("happy");
   let buttons = $state<[number, number, number]>([0, 0, 0]);
+  let lights = $state(true);
 
-  // Debug keys: hold 1 / 2 / 3 to press SW1 / SW2 / SW3, F cycles the face.
+  // Debug keys: hold 1 / 2 / 3 to press SW1 / SW2 / SW3, F cycles the face,
+  // P toggles the lights exported from Blender.
   const FACES = ["happy", "neutral", "sad", "sleep"] as const;
   function onkeydown(e: KeyboardEvent) {
     if (e.repeat) return;
@@ -26,6 +28,10 @@
     if (e.key === "f") {
       face = FACES[(FACES.indexOf(face) + 1) % FACES.length];
       console.log(`[debug] face: ${face}`);
+    }
+    if (e.key === "p") {
+      lights = !lights;
+      console.log(`[debug] imported lights: ${lights ? "on" : "off"}`);
     }
   }
   function onkeyup(e: KeyboardEvent) {
@@ -35,6 +41,7 @@
   // Metallic materials only reflect their surroundings: without an
   // environment map they render black. Use a generated studio-like room.
   const { scene, renderer } = useThrelte();
+  scene.environmentIntensity = 0.15;
   const pmrem = new PMREMGenerator(renderer);
   const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envMap;
@@ -62,30 +69,18 @@
 
 <T.PerspectiveCamera
   makeDefault
-  position={[0, 15, 3]}
+  position={[-1, 17.5, 3.25]}
   rotation={[-Math.PI / 2, 0, 0]}
   bind:ref={camera}
-  }>/></T.PerspectiveCamera
+  }
+/>
 >
 <!-- Shadow camera sized to the model (~10 units across, near the origin).
      Bias values avoid shadow acne on the double-sided materials. -->
-<T.DirectionalLight
-  position={[0, 10, 10]}
-  castShadow
-  shadow.mapSize={[2048, 2048]}
-  shadow.camera.left={-12}
-  shadow.camera.right={12}
-  shadow.camera.top={12}
-  shadow.camera.bottom={-12}
-  shadow.camera.near={0.5}
-  shadow.camera.far={50}
-  shadow.bias={-0.0005}
-  shadow.normalBias={0.02}
-/>
 
 <svelte:window {onkeydown} {onkeyup} />
 
-<Tama bind:this={tama} {face} {buttons} />
+<Tama bind:this={tama} {face} {buttons} {lights} />
 
 <!-- Debug: Space plays / pauses the intro animation -->
 {#if tama}

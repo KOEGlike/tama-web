@@ -249,5 +249,10 @@ bpy.ops.export_scene.gltf(
     export_image_format="WEBP",
     export_animations=True,
     export_merge_animation="NLA_TRACK",  # one clip per NLA track name (see merge_loose_actions)
+    # Point / spot / sun lights only: glTF has no area lights (those are skipped).
+    # "COMPAT" = unitless strengths that look right in three.js without exposure
+    # control; the default physical units (cd / lux) blow the model out to white.
+    export_lights=True,
+    export_import_convert_lighting_mode="COMPAT",
 )
 print(f"[tama] exported {os.path.abspath(OUT)}")

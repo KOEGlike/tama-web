@@ -8,13 +8,7 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
   import { Group } from "three";
 
   import type { Snippet } from "svelte";
-  import {
-    T,
-    type Props,
-    useStage,
-    useTask,
-    useThrelte,
-  } from "@threlte/core";
+  import { T, type Props, useStage, useTask, useThrelte } from "@threlte/core";
   import { useGltf, useGltfAnimations, useDraco } from "@threlte/extras";
 
   let {
@@ -24,6 +18,7 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
     ref = $bindable(),
     face = "happy",
     buttons = [0, 0, 0],
+    lights = true,
     ...props
   }: Props<THREE.Group> & {
     ref?: THREE.Group;
@@ -34,6 +29,8 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
     face?: Face;
     /** How far SW1, SW2, SW3 are pressed: 0 = up, 1 = fully down. */
     buttons?: [number, number, number];
+    /** Lights exported from Blender (point light + sun). Area lights are not exported. */
+    lights?: boolean;
   } = $props();
 
   ref = new Group();
@@ -221,7 +218,8 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
     if (!switchMeshes[i]?.length) {
       const meshes: THREE.Mesh[] = [];
       ref?.getObjectByName(SWITCHES[i])?.traverse((o) => {
-        if ((o as THREE.Mesh).morphTargetInfluences) meshes.push(o as THREE.Mesh);
+        if ((o as THREE.Mesh).morphTargetInfluences)
+          meshes.push(o as THREE.Mesh);
       });
       switchMeshes[i] = meshes;
     }
@@ -239,7 +237,8 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
     () => {
       if ($actions.intro?.isRunning()) return;
       buttons.forEach((amount, i) => {
-        for (const mesh of getSwitch(i)) mesh.morphTargetInfluences![0] = amount;
+        for (const mesh of getSwitch(i))
+          mesh.morphTargetInfluences![0] = amount;
       });
     },
     { stage: propsStage },
@@ -252,6 +251,21 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
     {@render fallback?.()}
   {:then gltf}
     <T.Group name="Scene">
+      <T.Group
+        name="Area"
+        position={[13.089634, -1.472046, 14.545844]}
+        rotation={[0.153495, 0.581484, -2.512934]}
+      />
+      <T.Group
+        name="Area001"
+        position={[6.483332, -10.005004, -10.839188]}
+        rotation={[2.400163, 0.071232, 3.130964]}
+      />
+      <T.Group
+        name="Area002"
+        position={[-20.983738, 0.123677, 2.274856]}
+        rotation={[2.287646, -1.53827, -2.900859]}
+      />
       <T.Group
         name="Tama"
         position={[2.64, 0, 0]}
@@ -1197,6 +1211,31 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
           />
         </T.Mesh>
       </T.Group>
+      <T.PointLight
+        name="Light"
+        visible={lights}
+        intensity={79.577472}
+        decay={2}
+        position={[4.076245, 5.903862, -1.005454]}
+        rotation={[-1.838994, 0.602123, 1.9315]}
+      />
+      <T.DirectionalLight
+        name="Sun"
+        visible={lights}
+        intensity={1}
+        decay={2}
+        position={[-30.777933, 0.793707, -6.405068]}
+        rotation={[-Math.PI / 2, 0, 0]}
+      >
+        <!-- Hand-written: make this child the light's target, so the sun points
+             along its own rotation (as in Blender) instead of at the world origin. -->
+        <T.Group
+          position={[0, 0, -1]}
+          oncreate={(target) => {
+            (target.parent as THREE.DirectionalLight).target = target;
+          }}
+        />
+      </T.DirectionalLight>
     </T.Group>
   {:catch err}
     {@render error?.({ error: err })}
