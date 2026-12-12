@@ -9,6 +9,8 @@ SvelteKit + Threlte site showing a 3D model of the Tamagotchi (case, PCB, OLED, 
 - `src/routes/ScrollAnimation.svelte`: the page's scroll position drives the `intro` clip (top = start, bottom = end)
 - `src/routes/sections.ts`: the scroll story. One screen-tall section per key point of the intro (start, ⅓, ⅔, end), each with its text, which side the text sits on, a `cameraPan` (a fraction of the screen width) and a `cameraPanY` (a fraction of the screen height, positive = pan up) and `headOn`. Also holds the shared scroll smoothing.
 - `src/routes/ScrollCamera.svelte`: moves the camera between sections. `cameraPan` / `cameraPanY` shift the view with `setViewOffset` (the perspective stays the same); `headOn: true` swings the camera from its `Scene.svelte` spot (`CAMERA_POSITION` / `CAMERA_ROTATION`, passed in as props) to straight in front of the model's face (local +Y, top = local -Z of the `Tama` node), centred. The model is never moved.
+- `src/routes/TamaInteraction.svelte`: pointer interaction. The model turns slightly toward the cursor; hovering it shows a grab cursor and dragging spins it freely in every direction (trackball, eases back on release, `RETURN_AFTER_DRAG`); hovering a switch shows a pointer, and clicking presses it and switches to a random other face (handled by `onpress` in `Scene.svelte`). It writes a view-space `turn` quaternion + pivot (the PCB centre); `ScrollCamera` applies it by orbiting the camera, so the model and its animation are untouched. Hit testing is its own raycast, not Threlte's `interactivity`.
+- `src/routes/tama-nodes.ts`: node names the hand-written code relies on (`SWITCH_NODES`, `PIVOT_NODE`).
 - `src/routes/AnimationDebug.svelte`: Space plays / pauses a clip (debug only, currently unused because scrolling controls `intro`)
 - Font: VT323 from Google Fonts, set as Tailwind's `--font-sans` in `src/routes/layout.css`.
 - `src/routes/+page.svelte`: fixed background + 3D canvas, plus the text sections from `sections.ts` (these make the page scrollable). Scrolling snaps to each section (`scroll-snap-type: y mandatory` on `html`), so the page always rests on a key point
@@ -85,7 +87,7 @@ Current API:
 
 - `lights` (default `true`): shows or hides the lights exported from Blender (`Light` point light, `Sun` directional), using `visible={lights}`.
 - `face`: `"happy" | "neutral" | "sad" | "sleep"`. Plays that face's clip and stops the previous one. Stopping first matters: the `neutral` clip doesn't key `Face_sad`, and stopping lets three.js restore the old face's scale.
-- `buttons`: `[SW1, SW2, SW3]`, each from 0 (up) to 1 (pressed). It drives the shape key `Key 1` on both meshes of each switch. Switch node names: SW1 `SW-TH_4P-L45-W45-P300-LS4001`, SW2 `…-LS48`, SW3 `…-LS4002`. These change if the meshes are renamed in Blender.
+- `buttons`: `[SW1, SW2, SW3]`, each from 0 (up) to 1 (pressed). It drives the shape key `Key 1` on both meshes of each switch. Switch node names live in `src/routes/tama-nodes.ts` (SW1 `SW-TH_4P-L45-W45-P300-LS4001`, SW2 `…-LS48`, SW3 `…-LS4002`). These change if the meshes are renamed in Blender.
 - `tama.actions` and `tama.mixer` are exported (`bind:this`) for playing clips from outside, e.g. `ScrollAnimation.svelte`.
 
 The hand-written parts to carry over:
@@ -109,7 +111,7 @@ $effect(() => {
 });
 ```
 
-If a prop sets a value that a clip also animates (transforms, morph weights), write it in the `propsStage` task. That task runs after the `AnimationMixer` every frame. Otherwise the mixer overwrites it, including from a finished clip with `clampWhenFinished`. While the clip is active (`isScheduled()`, which includes paused or scroll-driven), combine the two values, e.g. `Math.max(clipValue, propValue)` as the `buttons` code does for `intro`; otherwise use the prop alone.
+If a prop sets a value that a clip also animates (transforms, morph weights), write it in the `propsStage` task. That task runs after the `AnimationMixer` every frame. Otherwise the mixer overwrites it, including from a finished clip with `clampWhenFinished`. While the clip is active (`isScheduled()`, which includes paused or scroll-driven), combine the two values, e.g. `Math.max(clipValue, propValue)` as the `buttons` code does for `intro`; otherwise use the prop alone. Don't read the clip value back from the object: the mixer only writes what the clip keys, so the value you wrote last frame would come back as "the clip's" and stick. The `buttons` code keeps the last value it wrote and treats the weight as the clip's only when it differs.
 
 ## 4. Testing
 

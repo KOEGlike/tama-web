@@ -208,11 +208,7 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
   });
 
   // Buttons: shape key "Key 1" on each switch (two meshes per switch).
-  const SWITCHES = [
-    "SW-TH_4P-L45-W45-P300-LS4001", // SW1
-    "SW-TH_4P-L45-W45-P300-LS48", // SW2
-    "SW-TH_4P-L45-W45-P300-LS4002", // SW3
-  ];
+  import { SWITCH_NODES as SWITCHES } from "./tama-nodes";
   const switchMeshes: THREE.Mesh[][] = [];
   function getSwitch(i: number) {
     if (!switchMeshes[i]?.length) {
@@ -229,6 +225,10 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
   // Written every frame after the animation mixer. While the intro clip is
   // active (playing, paused or scroll-driven) a button shows whichever is
   // pressed further: the clip or the prop. Otherwise the prop alone.
+  // The mixer only writes a weight its clip keys, so remember what we wrote:
+  // if the weight still holds that, the clip didn't touch it this frame.
+  const clipWeight = new Map<THREE.Mesh, number>();
+  const ourWeight = new Map<THREE.Mesh, number>();
   const { mainStage, renderStage } = useThrelte();
   const propsStage = useStage("tama-props", {
     after: mainStage,
@@ -240,7 +240,10 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
       buttons.forEach((amount, i) => {
         for (const mesh of getSwitch(i)) {
           const w = mesh.morphTargetInfluences!;
-          w[0] = introActive ? Math.max(w[0], amount) : amount;
+          if (w[0] !== ourWeight.get(mesh)) clipWeight.set(mesh, w[0]);
+          const clip = clipWeight.get(mesh) ?? 0;
+          w[0] = introActive ? Math.max(clip, amount) : amount;
+          ourWeight.set(mesh, w[0]);
         }
       });
     },

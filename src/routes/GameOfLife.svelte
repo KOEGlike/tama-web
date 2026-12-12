@@ -36,8 +36,8 @@
   const SEED_DENSITY = 0.15;
 
   /** Hex colours (#rrggbb): cells blend between these while fading. */
-  const ALIVE_COLOR = "#262626";
-  const DEAD_COLOR = "#000000";
+  const ALIVE_COLOR = "#324d79";
+  const DEAD_COLOR = "#08254c";
   /** Grid line colour (opaque: lines look the same over live and dead cells). */
   const GRID_COLOR = "#858585";
   // ---------------------------------------------------------------------------

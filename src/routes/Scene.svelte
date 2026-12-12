@@ -11,6 +11,8 @@
   import Tama from "./Tama.svelte";
   import ScrollAnimation from "./ScrollAnimation.svelte";
   import ScrollCamera from "./ScrollCamera.svelte";
+  import TamaInteraction, { type Turn } from "./TamaInteraction.svelte";
+  import { Quaternion, Vector3 } from "three";
   import { useThrelte } from "@threlte/core";
   import { PMREMGenerator } from "three";
   import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -42,6 +44,17 @@
   }
   function onkeyup(e: KeyboardEvent) {
     if (["1", "2", "3"].includes(e.key)) buttons[Number(e.key) - 1] = 0;
+  }
+
+  // Cursor look + drag (TamaInteraction writes it, ScrollCamera applies it).
+  const turn: Turn = { rotation: new Quaternion(), pivot: new Vector3() };
+
+  // Clicking a switch presses it, and on release shows a random other face.
+  function onpress(i: number, down: boolean) {
+    buttons[i] = down ? 1 : 0;
+    if (down) return;
+    const others = FACES.filter((f) => f !== face);
+    face = others[Math.floor(Math.random() * others.length)];
   }
 
   // Metallic materials only reflect their surroundings: without an
@@ -97,4 +110,6 @@
   position={CAMERA_POSITION}
   rotation={CAMERA_ROTATION}
   model={tamaRef}
+  {turn}
 />
+<TamaInteraction model={tamaRef} {turn} {onpress} />

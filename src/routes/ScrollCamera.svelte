@@ -4,7 +4,9 @@
   - `cameraPan` / `cameraPanY` shift the view sideways / up-down with a view
     offset (a lens shift), so the perspective doesn't change;
   - `headOn` swings the camera from its Scene.svelte spot to straight in
-    front of the model's face, with the model in the middle of the screen.
+    front of the model's face, with the model in the middle of the screen;
+  - `turn` (from TamaInteraction: cursor look + drag) orbits the camera
+    around the pivot the opposite way, so the model appears to turn.
   The model itself never moves.
   Must be inside the Threlte <Canvas>.
 -->
@@ -20,17 +22,21 @@
     type Object3D,
   } from "three";
   import { SECTIONS, readScrollProgress, smoothTowards } from "./sections";
+  import type { Turn } from "./TamaInteraction.svelte";
 
   let {
     position,
     rotation,
     model,
+    turn,
   }: {
     /** The camera's normal spot (same values as in Scene.svelte). */
     position: [number, number, number];
     rotation: [number, number, number];
     /** The Tama group; the head-on view looks at its "Tama" node. */
     model: Object3D | undefined;
+    /** How far the model should appear turned, and around which point. */
+    turn?: Turn;
   } = $props();
 
   const { camera, size } = useThrelte();
@@ -62,6 +68,9 @@
   const modelQuat = new Quaternion();
   const box = new Box3();
   const look = new Matrix4();
+  const turnQuat = new Quaternion();
+  const orbit = new Quaternion();
+  const offset = new Vector3();
 
   /** Straight in front of the model's face, at the same depth as the normal
    *  camera, upright the way the model is. Model axes: its face points along
@@ -95,6 +104,16 @@
     } else {
       cam.position.copy(basePos);
       cam.quaternion.copy(baseQuat);
+    }
+
+    // Turn: the model turning by U (in view space) around the pivot looks
+    // the same as the camera orbiting by U⁻¹ around it.
+    if (turn && turn.rotation.w < 1 - 1e-9) {
+      turnQuat.copy(turn.rotation).invert();
+      orbit.copy(cam.quaternion).multiply(turnQuat);
+      offset.subVectors(cam.position, turn.pivot).applyQuaternion(cam.quaternion.clone().invert());
+      cam.position.copy(turn.pivot).add(offset.applyQuaternion(orbit));
+      cam.quaternion.copy(orbit);
     }
 
     // Lens shift.
