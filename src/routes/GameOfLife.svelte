@@ -36,12 +36,14 @@
   const SEED_DENSITY = 0.15;
 
   /** Hex colours (#rrggbb): cells blend between these while fading. Each
-   *  cell picks one of the two alive colours when it's born. */
-  const ALIVE_COLOR = "#324d79";
-  const ALIVE_COLOR_2 = "#6a89bd";
+   *  cell picks one of the two alive colours when it's born.
+   *  Blue palette (swap these in to use it):
+   *    ALIVE_COLOR = "#324d79", ALIVE_COLOR_2 = "#6a89bd", DEAD_COLOR = "#08254c" */
+  const ALIVE_COLOR = "#262626";
+  const ALIVE_COLOR_2 = "#262626";
   /** Share of newborn cells that get ALIVE_COLOR_2 (0 … 1). */
   const ALIVE_COLOR_2_SHARE = 0.5;
-  const DEAD_COLOR = "#08254c";
+  const DEAD_COLOR = "#000000";
   /** Grid line colour (opaque: lines look the same over live and dead cells). */
   const GRID_COLOR = "#858585";
   // ---------------------------------------------------------------------------
