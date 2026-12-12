@@ -11,6 +11,7 @@
   import Tama from "./Tama.svelte";
   import ScrollAnimation from "./ScrollAnimation.svelte";
   import ScrollCamera from "./ScrollCamera.svelte";
+  import ScrollSolo from "./ScrollSolo.svelte";
   import TamaInteraction, { type Turn } from "./TamaInteraction.svelte";
   import { Quaternion, Vector3 } from "three";
   import { useThrelte } from "@threlte/core";
@@ -113,3 +114,5 @@
   {turn}
 />
 <TamaInteraction model={tamaRef} {turn} {onpress} />
+<!-- Shows only one part around sections that ask for it (sections.ts `only`) -->
+<ScrollSolo model={tamaRef} />

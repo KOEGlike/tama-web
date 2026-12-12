@@ -117,7 +117,7 @@ If a prop sets a value that a clip also animates (transforms, morph weights), wr
 
 - `npx svelte-check --threshold error` must report 0 errors.
 - The user usually has `vite dev` running on port 5173. Use it and don't start another one.
-- Debug keys in `Scene.svelte`: scrolling plays `intro`, hold **1/2/3** to press a button, **F** cycles the face, **P** toggles the imported lights. The face is only on the screen after the intro reaches ~4.5 s.
+- Debug keys in `Scene.svelte`: scrolling plays `intro`, hold **1/2/3** to press a button, **F** cycles the face, **P** toggles the imported lights. The face is only on the screen after the intro reaches ~4 s.
 - For screenshots, use headless Firefox via `puppeteer-core` installed in a scratch dir, with `puppeteer.launch({ browser: 'firefox', executablePath: '/usr/bin/firefox', headless: true })`. `firefox --screenshot` fires before the model loads and gives a blank page. Firefox's console only shows `JSHandle@error`, so hook `console.error` with `evaluateOnNewDocument` to read the real message.
 - Metal parts need `scene.environment` (the `RoomEnvironment` in `Scene.svelte`). Without it they render black even with correct materials.
 - Shadows: the generated meshes already `castShadow`/`receiveShadow`. The `DirectionalLight` in `Scene.svelte` casts them, with its shadow camera sized ±12 around the model and a bias set because all materials are double-sided. Keep the light away from the camera's direction, or every shadow hides behind its object. Keep `scene.environmentIntensity` below the light (0.5 vs 2.5), or the environment fills the shadows in.

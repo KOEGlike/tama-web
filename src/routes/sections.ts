@@ -22,6 +22,9 @@ export type Section = {
    *  the model's front, with the model in the middle of the screen
    *  (pans still apply on top). Blends smoothly between sections. */
   headOn: boolean;
+  /** Show only this node of the model (and what's inside it) around this
+   *  section, ± ONLY_MARGIN of the whole scroll. Lights stay on. */
+  only?: string;
 };
 
 export const SECTIONS: Section[] = [
@@ -40,6 +43,7 @@ export const SECTIONS: Section[] = [
     cameraPan: 0.55,
     cameraPanY: -0.009, // centres the PCB vertically
     headOn: false,
+    only: "PCB",
   },
   {
     title: "The brains",
@@ -59,6 +63,10 @@ export const SECTIONS: Section[] = [
   },
 ];
 
+/** How far around a section its `only` applies, as a fraction of the whole
+ *  scroll (0.07 = from 7% before the section to 7% after it). */
+export const ONLY_MARGIN = 0.09;
+
 /** How quickly the camera and animation catch up with the scroll position
  *  (higher = snappier, 0 = follows the scrollbar exactly). */
 export const SCROLL_SMOOTHING = 8;
@@ -72,5 +80,7 @@ export function readScrollProgress() {
 /** Moves `current` toward `target`, frame-rate independent. */
 export function smoothTowards(current: number, target: number, delta: number) {
   if (SCROLL_SMOOTHING <= 0) return target;
-  return current + (target - current) * (1 - Math.exp(-SCROLL_SMOOTHING * delta));
+  return (
+    current + (target - current) * (1 - Math.exp(-SCROLL_SMOOTHING * delta))
+  );
 }

@@ -75,6 +75,12 @@
 
   type Hit = { kind: "switch"; i: number } | { kind: "body" } | null;
 
+  /** Visible, and so is every parent (hidden objects still get hit). */
+  function shown(o: Object3D | null) {
+    for (; o; o = o.parent) if (!o.visible) return false;
+    return true;
+  }
+
   function hitTest(x: number, y: number): Hit {
     const cam = camera.current;
     if (!model) return null;
@@ -83,7 +89,7 @@
     raycaster.setFromCamera(ndc, cam);
     const hit = raycaster
       .intersectObject(model, true)
-      .find((h) => h.object.visible);
+      .find((h) => shown(h.object));
     if (!hit) return null;
     for (let o: Object3D | null = hit.object; o; o = o.parent) {
       const i = SWITCH_NODES.indexOf(o.name);
