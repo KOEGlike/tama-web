@@ -22,6 +22,7 @@ import numpy as np
 
 OUT = os.path.join(os.path.dirname(bpy.data.filepath), "..", "static", "tama.glb")
 PCB_TEX_SCALE = 0.5  # PCB texture resolution relative to the source layer images
+MERGED_ANIMATION = "intro"  # clip name for all keyframed objects (see merge_loose_actions)
 
 
 # --- Helpers ---------------------------------------------------------------
@@ -201,10 +202,41 @@ def convert_pcb(mat):
                 uv[li].uv = (u * 0.5 + (0.5 if back else 0.0), v)
 
 
+# --- Animations --------------------------------------------------------------
+def merge_loose_actions(name):
+    """Combine every object's / shape key's active action into one glTF clip.
+
+    Keyframing several objects in Blender gives each its own action
+    ("TamaAction", "PCBAction", ...), which export as separate clips. Pushing
+    them onto NLA tracks with the same name makes the exporter merge them into
+    one clip called `name`. IDs that already use NLA tracks (the face moods:
+    happy/neutral/sad/sleep) are left alone.
+    """
+    owners = [o for o in bpy.data.objects]
+    owners += [o.data.shape_keys for o in bpy.data.objects
+               if o.type == "MESH" and o.data.shape_keys]
+    merged = []
+    for owner in owners:
+        ad = owner.animation_data
+        if not ad or not ad.action or len(ad.nla_tracks):
+            continue
+        action, slot = ad.action, ad.action_slot
+        track = ad.nla_tracks.new()
+        track.name = name
+        strip = track.strips.new(name, int(action.frame_range[0]), action)
+        if slot is not None:
+            strip.action_slot = slot
+        ad.action = None
+        merged.append(f"{owner.name}:{action.name}")
+    print(f"[tama] merged into '{name}': {merged}")
+
+
 # --- Main -------------------------------------------------------------------
 for m in bpy.data.materials:
     if m.use_nodes and m.node_tree and m.users:
         print(f"[tama] {m.name}: {convert(m)}")
+
+merge_loose_actions(MERGED_ANIMATION)
 
 bpy.ops.export_scene.gltf(
     filepath=os.path.abspath(OUT),
@@ -216,5 +248,6 @@ bpy.ops.export_scene.gltf(
     export_apply=True,
     export_image_format="WEBP",
     export_animations=True,
+    export_merge_animation="NLA_TRACK",  # one clip per NLA track name (see merge_loose_actions)
 )
 print(f"[tama] exported {os.path.abspath(OUT)}")
