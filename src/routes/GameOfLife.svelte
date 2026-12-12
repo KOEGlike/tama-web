@@ -1,23 +1,30 @@
 <!--
   Full-screen Conway's Game of Life background: light cells on black, softly
-  blurred, with an optional grid (blurred along with the cells). Sizes scale with the screen
-  (see constants).
+  blurred, seen through a fish-eye lens, with an optional grid. Sizes scale
+  with the screen (see constants).
   Put it before the 3D canvas in the page; it sits behind everything and
   ignores the mouse.
+
+  The simulation and fades run on the CPU; a WebGL shader draws the cells and
+  grid through the lens, so only one byte per cell is uploaded per frame.
 -->
 <script lang="ts">
   // ---- Tweak me -------------------------------------------------------------
-  /** Cell size as a fraction of the screen's SHORTER side.
+  /** Cell size as a fraction of the screen's SHORTER side (at the centre).
    *  0.025 → 40 cells across a phone's width or a laptop's height. */
   const CELL_TO_SCREEN_RATIO = 0.025;
-  /** Draw grid lines between the cells (blurred together with them). */
+  /** Fish-eye lens. Positive stretches the edges (cells grow toward the
+   *  corners), negative squeezes them (classic barrel), 0 = flat.
+   *  At 0.6 the corners are magnified ~1.6×. */
+  const FISHEYE_STRENGTH = 0.4;
+  /** Draw grid lines between the cells (blurred and lensed with them). */
   const SHOW_GRID = true;
   /** Grid line thickness as a fraction of the cell size (at least 1 device pixel). */
   const DIVIDER_TO_CELL_RATIO = 0.06;
   /** Blur radius as a fraction of the cell size (0 = sharp). */
   const BLUR_TO_CELL_RATIO = 1.05;
   /** Milliseconds per generation. */
-  const STEP_MS = 4000;
+  const STEP_MS = 3000;
   /** Every time a cell changes, it picks a random fade duration in this
    *  range (ms) ... */
   const FADE_MS: [number, number] = [150, 1000];
@@ -29,31 +36,108 @@
   const SEED_DENSITY = 0.15;
 
   /** Hex colours (#rrggbb): cells blend between these while fading. */
-  const ALIVE_COLOR = "#858585";
+  const ALIVE_COLOR = "#262626";
   const DEAD_COLOR = "#000000";
   /** Grid line colour (opaque: lines look the same over live and dead cells). */
   const GRID_COLOR = "#858585";
   // ---------------------------------------------------------------------------
 
+  const VERTEX = `#version 300 es
+    in vec2 a_pos;
+    void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }`;
+
+  const FRAGMENT = `#version 300 es
+    precision highp float;
+    uniform sampler2D u_shade; // cols × rows, 0..1 per cell
+    uniform vec2 u_res;        // canvas size, device px
+    uniform float u_cell;      // cell size at the centre, device px
+    uniform float u_line;      // grid line width, device px (0 = no grid)
+    uniform float u_strength;  // fish-eye strength
+    uniform vec3 u_dead, u_alive, u_grid;
+    out vec4 o;
+
+    void main() {
+      vec2 px = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y); // top-left origin
+      vec2 centre = u_res * 0.5;
+      vec2 p = px - centre;
+      float r = length(p) / length(centre); // 0 at the centre, 1 in the corners
+      // Fish-eye: sample closer to the centre the further out we are, which
+      // magnifies (stretches) the edges. Negative strength does the opposite.
+      vec2 src = centre + p / max(0.05, 1.0 + u_strength * r * r);
+
+      vec2 cellPos = src / u_cell;
+      ivec2 size = textureSize(u_shade, 0);
+      ivec2 idx = ivec2(mod(floor(cellPos), vec2(size))); // board wraps around
+      float s = texelFetch(u_shade, idx, 0).r;
+      s = s * s * (3.0 - 2.0 * s); // ease in-out
+      vec3 colour = mix(u_dead, u_alive, s);
+
+      if (u_line > 0.0) {
+        vec2 f = fract(cellPos) * u_cell;
+        if (f.x < u_line || f.y < u_line) colour = u_grid;
+      }
+      o = vec4(colour, 1.0);
+    }`;
+
   let canvas: HTMLCanvasElement;
-  let gridCanvas = $state<HTMLCanvasElement>();
-  let layers: HTMLDivElement; // cells + grid, blurred as one image
 
   $effect(() => {
-    const ctx = canvas.getContext("2d")!;
+    const gl = canvas.getContext("webgl2", { antialias: false });
+    if (!gl) return; // very old browser: plain black background
     const reducedMotion = matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
 
+    // ---- WebGL setup ----
+    function shader(type: number, src: string) {
+      const s = gl!.createShader(type)!;
+      gl!.shaderSource(s, src);
+      gl!.compileShader(s);
+      if (!gl!.getShaderParameter(s, gl!.COMPILE_STATUS))
+        console.error(gl!.getShaderInfoLog(s));
+      return s;
+    }
+    const program = gl.createProgram()!;
+    gl.attachShader(program, shader(gl.VERTEX_SHADER, VERTEX));
+    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, FRAGMENT));
+    gl.linkProgram(program);
+    gl.useProgram(program);
+
+    // One triangle that covers the whole screen.
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 3, -1, -1, 3]),
+      gl.STATIC_DRAW,
+    );
+    const aPos = gl.getAttribLocation(program, "a_pos");
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+
+    const uniform = (name: string) => gl.getUniformLocation(program, name);
+    const hex = (c: string) =>
+      [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
+    gl.uniform3fv(uniform("u_dead"), hex(DEAD_COLOR));
+    gl.uniform3fv(uniform("u_alive"), hex(ALIVE_COLOR));
+    gl.uniform3fv(uniform("u_grid"), hex(GRID_COLOR));
+    gl.uniform1f(uniform("u_strength"), FISHEYE_STRENGTH);
+    gl.uniform1i(uniform("u_shade"), 0);
+
+    // ---- Simulation state ----
     let cols = 0;
     let rows = 0;
-    let cell = 0; // device pixels
     let grid = new Uint8Array(0);
     let next = new Uint8Array(0);
     let shade = new Float32Array(0); // 0 = dead colour … 1 = alive colour, eases toward grid
     let goal = new Uint8Array(0); // the state the current fade timing was rolled for
     let wait = new Float32Array(0); // ms left before the fade starts
     let rate = new Float32Array(0); // shade change per ms
+    let bytes = new Uint8Array(0); // shade as 0..255, uploaded to the texture
     const history: number[] = []; // fingerprints of recent generations
     let stuckSteps = 0;
 
@@ -64,27 +148,38 @@
       if (w === 0 || h === 0) return;
       canvas.width = w;
       canvas.height = h;
+      gl!.viewport(0, 0, w, h);
 
       // Whole device pixels keep every cell and line crisp.
-      cell = Math.max(3, Math.round(Math.min(w, h) * CELL_TO_SCREEN_RATIO));
+      const cell = Math.max(
+        3,
+        Math.round(Math.min(w, h) * CELL_TO_SCREEN_RATIO),
+      );
+      const line = SHOW_GRID
+        ? Math.max(1, Math.round(cell * DIVIDER_TO_CELL_RATIO))
+        : 0;
+      gl!.uniform2f(uniform("u_res"), w, h);
+      gl!.uniform1f(uniform("u_cell"), cell);
+      gl!.uniform1f(uniform("u_line"), line);
       // CSS blur is in CSS pixels; scale it with the cell so it looks the same everywhere.
-      layers.style.filter = `blur(${((cell / dpr) * BLUR_TO_CELL_RATIO).toFixed(2)}px)`;
+      canvas.style.filter = `blur(${((cell / dpr) * BLUR_TO_CELL_RATIO).toFixed(2)}px)`;
 
       const newCols = Math.ceil(w / cell);
       const newRows = Math.ceil(h / cell);
       const old = grid;
       const oldCols = cols;
       const oldRows = rows;
-      cols = newCols;
-      rows = newRows;
       const oldShade = shade;
       const oldGoal = goal;
+      cols = newCols;
+      rows = newRows;
       grid = new Uint8Array(cols * rows);
       next = new Uint8Array(cols * rows);
       shade = new Float32Array(cols * rows);
       goal = new Uint8Array(cols * rows);
       wait = new Float32Array(cols * rows);
       rate = new Float32Array(cols * rows).fill(1);
+      bytes = new Uint8Array(cols * rows);
 
       if (old.length === 0) {
         seed(0, 0, cols, rows);
@@ -99,20 +194,7 @@
         if (cols > oldCols) seed(oldCols, 0, cols, rows);
         if (rows > oldRows) seed(0, oldRows, cols, rows);
       }
-      drawAll();
-      drawGrid(w, h);
-    }
-
-    // Separate canvas above the cells: lines on every cell edge.
-    function drawGrid(w: number, h: number) {
-      if (!gridCanvas) return;
-      gridCanvas.width = w;
-      gridCanvas.height = h;
-      const g = gridCanvas.getContext("2d")!;
-      const line = Math.max(1, Math.round(cell * DIVIDER_TO_CELL_RATIO));
-      g.fillStyle = GRID_COLOR;
-      for (let x = 0; x <= cols; x++) g.fillRect(x * cell, 0, line, h);
-      for (let y = 0; y <= rows; y++) g.fillRect(0, y * cell, w, line);
+      render();
     }
 
     function seed(x0: number, y0: number, x1: number, y1: number) {
@@ -168,31 +250,30 @@
       }
     }
 
-    const hex = (c: string) =>
-      [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
-    const dead = hex(DEAD_COLOR);
-    const alive = hex(ALIVE_COLOR);
-    const smooth = (t: number) => t * t * (3 - 2 * t); // ease in-out
-
-    function drawCell(i: number) {
-      const t = smooth(shade[i]);
-      const [r, g, b] = dead.map((d, k) => Math.round(d + (alive[k] - d) * t));
-      ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-      ctx.fillRect((i % cols) * cell, Math.floor(i / cols) * cell, cell, cell);
-    }
-
-    function drawAll() {
-      ctx.fillStyle = DEAD_COLOR;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      for (let i = 0; i < grid.length; i++) drawCell(i);
+    function render() {
+      for (let i = 0; i < shade.length; i++)
+        bytes[i] = Math.round(shade[i] * 255);
+      gl!.texImage2D(
+        gl!.TEXTURE_2D,
+        0,
+        gl!.R8,
+        cols,
+        rows,
+        0,
+        gl!.RED,
+        gl!.UNSIGNED_BYTE,
+        bytes,
+      );
+      gl!.drawArrays(gl!.TRIANGLES, 0, 3);
     }
 
     const random = ([min, max]: [number, number]) =>
       min + Math.random() * (max - min);
 
-    // Move every fading cell a bit toward its target and redraw only those.
-    // The canvas keeps everything else from the previous frame.
+    // Move every fading cell a bit toward its target. Returns whether
+    // anything changed, so idle frames skip the upload and draw.
     function fade(dt: number) {
+      let changed = false;
       for (let i = 0; i < grid.length; i++) {
         const target = grid[i];
         if (goal[i] !== target) {
@@ -210,8 +291,9 @@
         shade[i] = target
           ? Math.min(1, shade[i] + amount)
           : Math.max(0, shade[i] - amount);
-        drawCell(i);
+        changed = true;
       }
+      return changed;
     }
 
     const observer = new ResizeObserver(resize);
@@ -227,13 +309,13 @@
         step();
       }
       // Cap dt so a backgrounded tab doesn't jump on return.
-      fade(Math.min(now - lastFrame, 100));
+      if (fade(Math.min(now - lastFrame, 100))) render();
       lastFrame = now;
       frame = requestAnimationFrame(loop);
     }
     if (reducedMotion) {
       shade.set(grid); // no fading: show the first generation as-is
-      drawAll();
+      render();
     } else {
       frame = requestAnimationFrame(loop);
     }
@@ -241,6 +323,7 @@
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
   });
 </script>
@@ -251,11 +334,5 @@
   style:background={DEAD_COLOR}
   aria-hidden="true"
 >
-  <div bind:this={layers} class="absolute inset-0">
-    <canvas bind:this={canvas} class="absolute inset-0 h-full w-full"></canvas>
-    {#if SHOW_GRID}
-      <canvas bind:this={gridCanvas} class="absolute inset-0 h-full w-full"
-      ></canvas>
-    {/if}
-  </div>
+  <canvas bind:this={canvas} class="h-full w-full"></canvas>
 </div>
