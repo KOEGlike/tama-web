@@ -38,37 +38,39 @@
   const pmrem = new PMREMGenerator(renderer);
   const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envMap;
-  // Keep the environment dimmer than the sun, or it fills in the shadows.
-  scene.environmentIntensity = 0.5;
   $effect(() => () => {
     scene.environment = null;
-    scene.environmentIntensity = 1;
     envMap.dispose();
     pmrem.dispose();
   });
 
   interactivity();
-  const scale = new Spring(1);
 
-  let rotation = $state(0);
-  useTask((delta) => {
-    rotation += delta;
-  });
+  // Debug: log the camera's rotation (and position) after each orbit drag.
+  let camera = $state<PerspectiveCamera>();
+  function logCamera() {
+    if (!camera) return;
+    const { x, y, z } = camera.rotation;
+    const deg = (r: number) => ((r * 180) / Math.PI).toFixed(1);
+    const fmt = (v: number[]) => v.map((n) => n.toFixed(3)).join(", ");
+    console.log(
+      `[camera] rotation rad [${fmt([x, y, z])}] deg [${deg(x)}, ${deg(y)}, ${deg(z)}]` +
+        ` position [${fmt(camera.position.toArray())}]`,
+    );
+  }
 </script>
 
 <T.PerspectiveCamera
   makeDefault
-  position={[10, 10, 10]}
-  oncreate={(ref) => {
-    ref.lookAt(0, 1, 0);
-  }}><OrbitControls /></T.PerspectiveCamera
+  position={[0, 15, 3]}
+  rotation={[-Math.PI / 2, 0, 0]}
+  bind:ref={camera}
+  }>/></T.PerspectiveCamera
 >
-<!-- Key light from the camera's upper left, so shadows fall where they are visible.
-     Shadow camera sized to the model (~10 units across, near the origin).
+<!-- Shadow camera sized to the model (~10 units across, near the origin).
      Bias values avoid shadow acne on the double-sided materials. -->
 <T.DirectionalLight
-  position={[-6, 14, 8]}
-  intensity={2.5}
+  position={[0, 10, 10]}
   castShadow
   shadow.mapSize={[2048, 2048]}
   shadow.camera.left={-12}
