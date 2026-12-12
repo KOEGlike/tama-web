@@ -7,27 +7,20 @@
   import { useTask } from "@threlte/core";
   import type { Readable } from "svelte/store";
   import { LoopOnce, type AnimationAction } from "three";
+  import { readScrollProgress, smoothTowards } from "./sections";
 
   let {
     actions,
     clip = "intro",
-    smoothing = 8,
   }: {
     actions: Readable<Partial<Record<string, AnimationAction>>>;
     clip?: string;
-    /** How quickly the animation catches up with the scroll position
-     *  (higher = snappier, 0 = follows the scrollbar exactly). */
-    smoothing?: number;
   } = $props();
 
-  let target = 0; // scroll progress, 0..1
+  // Smoothing is SCROLL_SMOOTHING in sections.ts (shared with the model placement).
+  let target = readScrollProgress(); // scroll progress, 0..1
   let current = -1; // shown progress (-1 = not set yet)
-
-  function readScroll() {
-    const max = document.documentElement.scrollHeight - window.innerHeight;
-    target = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
-  }
-  readScroll();
+  const readScroll = () => (target = readScrollProgress());
 
   // Hold the clip paused; we set its time ourselves.
   $effect(() => {
@@ -44,8 +37,7 @@
   useTask((delta) => {
     const action = $actions[clip];
     if (!action) return;
-    if (current < 0 || smoothing <= 0) current = target;
-    else current += (target - current) * (1 - Math.exp(-smoothing * delta));
+    current = current < 0 ? target : smoothTowards(current, target, delta);
     action.time = current * action.getClip().duration;
   });
 </script>

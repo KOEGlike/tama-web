@@ -1,3 +1,9 @@
+@import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
 @import 'tailwindcss';
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/typography';
+
+/* Site font: VT323 (pixel font, loaded from Google Fonts above). */
+@theme {
+	--font-sans: 'VT323', ui-monospace, monospace;
+}

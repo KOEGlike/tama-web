@@ -10,11 +10,17 @@
   import { color } from "three/tsl";
   import Tama from "./Tama.svelte";
   import ScrollAnimation from "./ScrollAnimation.svelte";
+  import ScrollCamera from "./ScrollCamera.svelte";
   import { useThrelte } from "@threlte/core";
   import { PMREMGenerator } from "three";
   import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
   let tama = $state<ReturnType<typeof Tama>>();
+  let tamaRef = $state<import("three").Group>();
+
+  // The camera's spot (ScrollCamera moves it from here for head-on sections).
+  const CAMERA_POSITION: [number, number, number] = [-1, 17.5, 3.25];
+  const CAMERA_ROTATION: [number, number, number] = [-Math.PI / 2, 0, 0];
   let face = $state<"happy" | "neutral" | "sad" | "sleep">("happy");
   let buttons = $state<[number, number, number]>([0, 0, 0]);
   let lights = $state(true);
@@ -69,8 +75,8 @@
 
 <T.PerspectiveCamera
   makeDefault
-  position={[-1, 17.5, 3.25]}
-  rotation={[-Math.PI / 2, 0, 0]}
+  position={CAMERA_POSITION}
+  rotation={CAMERA_ROTATION}
   bind:ref={camera}
   }
 />
@@ -80,9 +86,15 @@
 
 <svelte:window {onkeydown} {onkeyup} />
 
-<Tama bind:this={tama} {face} {buttons} {lights} />
+<Tama bind:this={tama} bind:ref={tamaRef} {face} {buttons} {lights} />
 
-<!-- Scrolling the page plays the intro animation -->
+<!-- Scrolling the page plays the intro animation and pans the camera
+     (text and pan amounts: sections.ts) -->
 {#if tama}
   <ScrollAnimation actions={tama.actions} clip="intro" />
 {/if}
+<ScrollCamera
+  position={CAMERA_POSITION}
+  rotation={CAMERA_ROTATION}
+  model={tamaRef}
+/>
