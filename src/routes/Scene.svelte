@@ -9,7 +9,7 @@
   } from "three";
   import { color } from "three/tsl";
   import Tama from "./Tama.svelte";
-  import AnimationDebug from "./AnimationDebug.svelte";
+  import ScrollAnimation from "./ScrollAnimation.svelte";
   import { useThrelte } from "@threlte/core";
   import { PMREMGenerator } from "three";
   import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -82,7 +82,7 @@
 
 <Tama bind:this={tama} {face} {buttons} {lights} />
 
-<!-- Debug: Space plays / pauses the intro animation -->
+<!-- Scrolling the page plays the intro animation -->
 {#if tama}
-  <AnimationDebug actions={tama.actions} clip="intro" />
+  <ScrollAnimation actions={tama.actions} clip="intro" />
 {/if}

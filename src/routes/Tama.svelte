@@ -226,8 +226,9 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
     return switchMeshes[i];
   }
 
-  // Written every frame after the animation mixer, which otherwise keeps
-  // re-applying a finished (clamped) intro. While intro plays, it wins.
+  // Written every frame after the animation mixer. While the intro clip is
+  // active (playing, paused or scroll-driven) a button shows whichever is
+  // pressed further: the clip or the prop. Otherwise the prop alone.
   const { mainStage, renderStage } = useThrelte();
   const propsStage = useStage("tama-props", {
     after: mainStage,
@@ -235,10 +236,12 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
   });
   useTask(
     () => {
-      if ($actions.intro?.isRunning()) return;
+      const introActive = !!$actions.intro?.isScheduled();
       buttons.forEach((amount, i) => {
-        for (const mesh of getSwitch(i))
-          mesh.morphTargetInfluences![0] = amount;
+        for (const mesh of getSwitch(i)) {
+          const w = mesh.morphTargetInfluences!;
+          w[0] = introActive ? Math.max(w[0], amount) : amount;
+        }
       });
     },
     { stage: propsStage },
