@@ -4,6 +4,7 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
 -->
 
 <script lang="ts">
+  import { asset } from "$app/paths"; // hand-written
   import type * as THREE from "three";
   import { Group } from "three";
 
@@ -188,7 +189,10 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
     };
   };
 
-  const gltf = useGltf<GLTFResult>("/tama.glb", { dracoLoader: useDraco() });
+  // Hand-written: asset() adds the base path (the site lives under /tama-web on GitHub Pages).
+  const gltf = useGltf<GLTFResult>(asset("tama.glb"), {
+    dracoLoader: useDraco(),
+  });
 
   export const { actions, mixer } = useGltfAnimations<ActionName>(
     () => $gltf,

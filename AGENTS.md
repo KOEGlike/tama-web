@@ -73,7 +73,7 @@ npx prettier --plugin prettier-plugin-svelte --parser svelte $T/Tama.svelte > $T
 ```
 
 - **Always pass `-p 6`.** The default precision of 2 decimals misaligns the parts, because the `Case` and `PCB` groups are scaled ×100.
-- The load path must be `/tama.glb` (the file is served from `static/`).
+- The load path must be `asset("tama.glb")` (from `$app/paths`, the file is served from `static/`). A plain `/tama.glb` breaks on GitHub Pages, where the site lives under `/tama-web/`.
 - **Re-apply the hand-written code** before replacing `src/routes/Tama.svelte` (see section 3). Diff the old file against the new one to find it.
 - `ActionName` in the generated file updates itself with the new clip names.
 
@@ -91,7 +91,7 @@ Current API:
 - `tama.actions` and `tama.mixer` are exported (`bind:this`) for playing clips from outside, e.g. `ScrollAnimation.svelte`.
 
 The hand-written parts to carry over:
-1. `useStage`, `useTask` and `useThrelte` in the `@threlte/core` import;
+1. `useStage`, `useTask` and `useThrelte` in the `@threlte/core` import, and `import { asset } from "$app/paths"` with the `asset("tama.glb")` load path;
 2. `face`, `buttons` and `lights` in the `$props()` destructuring and its type;
 3. everything between `// ---- Hand-written: face + button props` and `// ---- end hand-written ----`;
 4. `visible={lights}` on the `<T.PointLight name="Light">` and `<T.DirectionalLight name="Sun">`;
@@ -121,3 +121,10 @@ If a prop sets a value that a clip also animates (transforms, morph weights), wr
 - For screenshots, use headless Firefox via `puppeteer-core` installed in a scratch dir, with `puppeteer.launch({ browser: 'firefox', executablePath: '/usr/bin/firefox', headless: true })`. `firefox --screenshot` fires before the model loads and gives a blank page. Firefox's console only shows `JSHandle@error`, so hook `console.error` with `evaluateOnNewDocument` to read the real message.
 - Metal parts need `scene.environment` (the `RoomEnvironment` in `Scene.svelte`). Without it they render black even with correct materials.
 - Shadows: the generated meshes already `castShadow`/`receiveShadow`. The `DirectionalLight` in `Scene.svelte` casts them, with its shadow camera sized ±12 around the model and a bias set because all materials are double-sided. Keep the light away from the camera's direction, or every shadow hides behind its object. Keep `scene.environmentIntensity` below the light (0.5 vs 2.5), or the environment fills the shadows in.
+
+## 5. Deploying (GitHub Pages)
+
+- `.github/workflows/deploy.yml` builds and publishes on every push to `main` (or by hand from the Actions tab). The repo's Settings → Pages → Source must be **GitHub Actions**.
+- The build uses `@sveltejs/adapter-static` (`vite.config.ts`) and prerenders everything (`src/routes/+layout.ts`). `paths.base` comes from the `BASE_PATH` env var, which the workflow sets to `/<repo-name>`; locally it is empty.
+- Reference files from `static/` with `asset("file")` from `$app/paths`, never a bare `/file`.
+- Test a production build under the Pages path: `BASE_PATH=/tama-web npm run build && BASE_PATH=/tama-web npx vite preview`, then open `/tama-web/`.
