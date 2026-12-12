@@ -1,8 +1,29 @@
 <script lang="ts">
   import { T, useTask } from "@threlte/core";
-  import { interactivity } from "@threlte/extras";
+  import { interactivity, OrbitControls } from "@threlte/extras";
   import { Spring } from "svelte/motion";
-  import { PerspectiveCamera } from "three";
+  import {
+    DirectionalLight,
+    MeshStandardMaterial,
+    PerspectiveCamera,
+  } from "three";
+  import { color } from "three/tsl";
+  import Tama from "./Tama.svelte";
+  import { useThrelte } from "@threlte/core";
+  import { PMREMGenerator } from "three";
+  import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+
+  // Metallic materials only reflect their surroundings: without an
+  // environment map they render black. Use a generated studio-like room.
+  const { scene, renderer } = useThrelte();
+  const pmrem = new PMREMGenerator(renderer);
+  const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = envMap;
+  $effect(() => () => {
+    scene.environment = null;
+    envMap.dispose();
+    pmrem.dispose();
+  });
 
   interactivity();
   const scale = new Spring(1);
@@ -18,19 +39,8 @@
   position={[10, 10, 10]}
   oncreate={(ref) => {
     ref.lookAt(0, 1, 0);
-  }}
-/>
-<T.Mesh
-  rotation.y={rotation}
-  position.y={1}
-  scale={scale.current}
-  onpointerenter={() => {
-    scale.target = 1.5;
-  }}
-  onpointerleave={() => {
-    scale.target = 1;
-  }}
+  }}><OrbitControls /></T.PerspectiveCamera
 >
-  <T.BoxGeometry args={[1, 2, 1]} />
-  <T.MeshBasicMaterial color="hotpink" />
-</T.Mesh>
+<T.DirectionalLight position={[0, 10, 10]} />
+
+<Tama />
