@@ -12,16 +12,12 @@ export type Section = {
    *  text is always below the model. */
   text: "left" | "right" | "bottom";
   /** Sideways camera pan as a fraction of the screen width: 0 = the camera
-   *  exactly as placed in Scene.svelte, positive = pan right (the model then
+   *  exactly as placed in Blender, positive = pan right (the model then
    *  appears further left). The model itself never moves. */
   cameraPan: number;
   /** Vertical camera pan as a fraction of the screen height: positive = pan
    *  up (the model appears lower). */
   cameraPanY: number;
-  /** true = the camera leaves its Scene.svelte spot and looks straight at
-   *  the model's front, with the model in the middle of the screen
-   *  (pans still apply on top). Blends smoothly between sections. */
-  headOn: boolean;
   /** Show only this node of the model (and what's inside it) around this
    *  section, ± ONLY_MARGIN of the whole scroll. Lights stay on. */
   only?: string;
@@ -34,15 +30,13 @@ export const SECTIONS: Section[] = [
     text: "left",
     cameraPan: 0,
     cameraPanY: 0,
-    headOn: false,
   },
   {
     title: "Inside the case",
     body: "Filler text: lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
     text: "right",
     cameraPan: 0.55,
-    cameraPanY: -0.009, // centres the PCB vertically
-    headOn: false,
+    cameraPanY: 0.013, // centres the PCB vertically
     only: "PCB",
   },
   {
@@ -51,7 +45,6 @@ export const SECTIONS: Section[] = [
     text: "left",
     cameraPan: 0,
     cameraPanY: 0,
-    headOn: false,
   },
   {
     title: "All together",
@@ -59,7 +52,6 @@ export const SECTIONS: Section[] = [
     text: "left",
     cameraPan: 0,
     cameraPanY: 0,
-    headOn: true,
   },
 ];
 

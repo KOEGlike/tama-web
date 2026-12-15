@@ -1221,6 +1221,15 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
           />
         </T.Mesh>
       </T.Group>
+      <T.PerspectiveCamera
+        name="Camera"
+        makeDefault={false}
+        far={100}
+        near={0.1}
+        fov={21.630684}
+        position={[0.56, 29.67, 3.48]}
+        rotation={[-Math.PI / 2, 0, 0]}
+      />
       <T.PointLight
         name="Light"
         visible={lights}

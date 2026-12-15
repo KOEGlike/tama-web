@@ -12,3 +12,7 @@ export const SWITCH_NODES = [
 /** What the model turns around when it looks at the cursor or is dragged.
  *  The PCB is in view at every point of the intro. */
 export const PIVOT_NODE = "PCB";
+
+/** The camera placed in Blender. ScrollCamera renders from its spot, with its
+ *  lens. */
+export const CAMERA_NODE = "Camera";

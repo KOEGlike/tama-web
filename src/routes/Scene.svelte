@@ -21,9 +21,6 @@
   let tama = $state<ReturnType<typeof Tama>>();
   let tamaRef = $state<import("three").Group>();
 
-  // The camera's spot (ScrollCamera moves it from here for head-on sections).
-  const CAMERA_POSITION: [number, number, number] = [-1, 17.5, 3.25];
-  const CAMERA_ROTATION: [number, number, number] = [-Math.PI / 2, 0, 0];
   let face = $state<"happy" | "neutral" | "sad" | "sleep">("happy");
   let buttons = $state<[number, number, number]>([0, 0, 0]);
   let lights = $state(true);
@@ -87,14 +84,10 @@
   }
 </script>
 
-<T.PerspectiveCamera
-  makeDefault
-  position={CAMERA_POSITION}
-  rotation={CAMERA_ROTATION}
-  bind:ref={camera}
-  }
-/>
->
+<!-- ScrollCamera gives it the position, rotation and lens of the camera in
+     the .glb (placed in Blender). -->
+<T.PerspectiveCamera makeDefault bind:ref={camera} />
+
 <!-- Shadow camera sized to the model (~10 units across, near the origin).
      Bias values avoid shadow acne on the double-sided materials. -->
 
@@ -107,12 +100,7 @@
 {#if tama}
   <ScrollAnimation actions={tama.actions} clip="intro" />
 {/if}
-<ScrollCamera
-  position={CAMERA_POSITION}
-  rotation={CAMERA_ROTATION}
-  model={tamaRef}
-  {turn}
-/>
+<ScrollCamera model={tamaRef} {turn} />
 <TamaInteraction model={tamaRef} {turn} {onpress} />
 <!-- Shows only one part around sections that ask for it (sections.ts `only`) -->
 <ScrollSolo model={tamaRef} />

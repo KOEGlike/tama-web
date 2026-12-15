@@ -254,5 +254,7 @@ bpy.ops.export_scene.gltf(
     # control; the default physical units (cd / lux) blow the model out to white.
     export_lights=True,
     export_import_convert_lighting_mode="COMPAT",
+    # The scene camera: the page renders from its spot, with its lens.
+    export_cameras=True,
 )
 print(f"[tama] exported {os.path.abspath(OUT)}")

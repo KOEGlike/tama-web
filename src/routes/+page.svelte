@@ -29,7 +29,7 @@
 <main class="pointer-events-none relative z-10">
   {#each SECTIONS as section}
     <section
-      class="flex h-screen snap-start snap-always px-6 pb-12 md:px-16 md:pb-16 {PLACE[
+      class="opacity-0 flex h-screen snap-start snap-always px-6 pb-12 md:px-16 md:pb-16 {PLACE[
         section.text
       ]}"
     >
