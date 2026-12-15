@@ -9,8 +9,9 @@ SvelteKit + Threlte site showing a 3D model of the Tamagotchi (case, PCB, OLED, 
 - `src/routes/ScrollAnimation.svelte`: the page's scroll position drives the `intro` clip (top = start, bottom = end)
 - `src/routes/sections.ts`: the scroll story. One screen-tall section per key point of the intro (start, ⅓, ⅔, end), each with its text, which side the text sits on, a `cameraPan` (a fraction of the screen width) and a `cameraPanY` (a fraction of the screen height, positive = pan up). Also holds the shared scroll smoothing.
 - `src/routes/ScrollCamera.svelte`: renders from the **camera placed in Blender** (the `Camera` node in the `.glb`, `CAMERA_NODE`): every frame it copies that camera's position, rotation, fov and near/far to the rendering camera, so reframe the page by moving the camera in Blender and re-exporting. On top of that, `cameraPan` / `cameraPanY` shift the view between sections with `setViewOffset` (the perspective stays the same). Any other framing (e.g. centring the model at the end) belongs in the Blender animation. The model is never moved.
-- `src/routes/TamaInteraction.svelte`: pointer interaction. The model turns slightly toward the cursor; hovering it shows a grab cursor and dragging spins it freely in every direction (trackball, eases back on release, `RETURN_AFTER_DRAG`); hovering a switch shows a pointer, and clicking presses it and switches to a random other face (handled by `onpress` in `Scene.svelte`). It writes a view-space `turn` quaternion + pivot (the PCB centre); `ScrollCamera` applies it by orbiting the camera, so the model and its animation are untouched. Hit testing is its own raycast, not Threlte's `interactivity`.
+- `src/routes/TamaInteraction.svelte`: pointer interaction. The model turns slightly toward the cursor; hovering it shows a grab cursor and dragging spins it freely in every direction (trackball, eases back on release, `RETURN_AFTER_DRAG`); hovering a switch shows a pointer, and clicking presses it and switches to a random other face (handled by `onpress` in `Scene.svelte`). It writes a view-space `turn` quaternion + pivot (the PCB centre); `ScrollCamera` applies it by orbiting the camera, so the model and its animation are untouched. It moves the `.glb` lights and `scene.environmentRotation` along with the camera, so the lighting appears to stay put while the model turns (it remembers each light's spot at load, so a light keyframed in Blender would be overwritten). Hit testing is its own raycast, not Threlte's `interactivity`.
 - `src/routes/tama-nodes.ts`: node names the hand-written code relies on (`SWITCH_NODES`, `PIVOT_NODE`, `CAMERA_NODE`).
+- `src/routes/toon.ts`: Blender's Toon BSDF (Diffuse) for three.js, with the same formula as Cycles, except that the lit/dark edge is never narrower than `MIN_FADE` (a hard edge makes flat faces flicker when the model moves a little). `applyToon` patches every material that has `userData.toon` (`size`, `smooth`), which `export_glb.py` writes from the Toon node, so change the toon look in Blender and re-export. Only direct lights are toon-shaded; the environment map still lights it softly.
 - `src/routes/AnimationDebug.svelte`: Space plays / pauses a clip (debug only, currently unused because scrolling controls `intro`)
 - Font: VT323 from Google Fonts, set as Tailwind's `--font-sans` in `src/routes/layout.css`.
 - `src/routes/+page.svelte`: fixed background + 3D canvas, plus the text sections from `sections.ts` (these make the page scrollable). Scrolling snaps to each section (`scroll-snap-type: y mandatory` on `html`), so the page always rests on a key point
@@ -29,7 +30,7 @@ Do **not** use `/usr/bin/blender` and do **not** export from Blender's File → 
 - misses `export_apply`, so shared meshes get renamed in three.js and `Tama.svelte` crashes.
 
 What the script does (it never saves the `.blend`):
-- converts every material to Principled BSDF and bakes the PCB layers into a texture;
+- converts every material to Principled BSDF and bakes the PCB layers into a texture. Toon settings go along as glTF extras (`export_extras=True`, see `toon.ts`);
 - merges every object's and shape key's **active action that is not on an NLA track** into one clip named `MERGED_ANIMATION` (currently `"intro"`);
 - exports with Draco, `export_apply=True`, and `export_merge_animation="NLA_TRACK"`;
 - exports the scene camera with `export_cameras=True` (the page needs it: don't rename or delete `Camera` in Blender). Its vertical fov comes from the render resolution's aspect ratio;
@@ -92,7 +93,7 @@ Current API:
 - `tama.actions` and `tama.mixer` are exported (`bind:this`) for playing clips from outside, e.g. `ScrollAnimation.svelte`.
 
 The hand-written parts to carry over:
-1. `useStage`, `useTask` and `useThrelte` in the `@threlte/core` import, and `import { asset } from "$app/paths"` with the `asset("tama.glb")` load path;
+1. `useStage`, `useTask` and `useThrelte` in the `@threlte/core` import, and `import { asset } from "$app/paths"` with the `asset("tama.glb")` load path; also `import { applyToon } from "./toon"` and the `gltf.then(({ materials }) => applyToon(materials))` line after `useGltf`;
 2. `face`, `buttons` and `lights` in the `$props()` destructuring and its type;
 3. everything between `// ---- Hand-written: face + button props` and `// ---- end hand-written ----`;
 4. `visible={lights}` on the `<T.PointLight name="Light">` and `<T.DirectionalLight name="Sun">`;

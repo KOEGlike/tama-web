@@ -80,6 +80,10 @@ def convert(mat):
         to_principled(mat, inp(n, "Base Color"), inp(n, "Roughness", 0.3), 1.0)
     elif t in ("ShaderNodeBsdfDiffuse", "ShaderNodeBsdfToon"):
         to_principled(mat, inp(n, "Color"), 0.6, 0.0)
+        if t == "ShaderNodeBsdfToon" and n.component == "DIFFUSE":
+            # glTF has no toon shader: pass its settings along as "extras"
+            # (three.js: material.userData.toon), for src/routes/toon.ts.
+            mat["toon"] = {"size": inp(n, "Size"), "smooth": inp(n, "Smooth")}
     elif t == "ShaderNodeBsdfGlass":
         to_principled(mat, inp(n, "Color"), inp(n, "Roughness", 0.5), 0.0)
     elif t == "ShaderNodeBsdfMat4cad":
@@ -256,5 +260,6 @@ bpy.ops.export_scene.gltf(
     export_import_convert_lighting_mode="COMPAT",
     # The scene camera: the page renders from its spot, with its lens.
     export_cameras=True,
+    export_extras=True,  # custom properties: the toon settings (see convert)
 )
 print(f"[tama] exported {os.path.abspath(OUT)}")

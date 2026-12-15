@@ -47,11 +47,19 @@
    *  cell picks one of the two alive colours when it's born.
    *  Blue palette (swap these in to use it):
    *    ALIVE_COLOR = "#324d79", ALIVE_COLOR_2 = "#6a89bd", DEAD_COLOR = "#08254c" */
+
+  // const ALIVE_COLOR = "#324d79";
+  // const ALIVE_COLOR_2 = "#6a89bd";
+  // /** Share of newborn cells that get ALIVE_COLOR_2 (0 … 1). */
+  // const ALIVE_COLOR_2_SHARE = 0.5;
+  // const DEAD_COLOR = "#08254c";
+
   const ALIVE_COLOR = "#262626";
   const ALIVE_COLOR_2 = "#262626";
   /** Share of newborn cells that get ALIVE_COLOR_2 (0 … 1). */
   const ALIVE_COLOR_2_SHARE = 0.5;
   const DEAD_COLOR = "#000000";
+
   /** Grid line colour (opaque: lines look the same over live and dead cells). */
   const GRID_COLOR = "#858585";
   // ---------------------------------------------------------------------------
@@ -337,7 +345,8 @@
       lastFrame = now;
 
       // Scroll speed in screen heights per second → target speed-up.
-      const scrolled = Math.abs(window.scrollY - lastScroll) / window.innerHeight;
+      const scrolled =
+        Math.abs(window.scrollY - lastScroll) / window.innerHeight;
       lastScroll = window.scrollY;
       const scrollRate = dt > 0 ? scrolled / (dt / 1000) : 0;
       const target = Math.min(MAX_SPEEDUP, 1 + scrollRate * SCROLL_SPEEDUP);

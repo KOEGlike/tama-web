@@ -6,7 +6,9 @@
   - `cameraPan` / `cameraPanY` shift the view sideways / up-down with a view
     offset (a lens shift), so the perspective doesn't change;
   - `turn` (from TamaInteraction: cursor look + drag) orbits the camera
-    around the pivot the opposite way, so the model appears to turn.
+    around the pivot the opposite way, so the model appears to turn. The
+    lights and the environment map go along with the camera, so they appear
+    to stay put while the model turns under them.
   The model itself never moves.
   Must be inside the Threlte <Canvas>.
 -->
@@ -16,6 +18,7 @@
     PerspectiveCamera,
     Quaternion,
     Vector3,
+    type Light,
     type Object3D,
   } from "three";
   import { SECTIONS, readScrollProgress, smoothTowards } from "./sections";
@@ -32,7 +35,7 @@
     turn?: Turn;
   } = $props();
 
-  const { camera, size } = useThrelte();
+  const { camera, scene, size } = useThrelte();
 
   let scrollTarget = readScrollProgress();
   let progress = scrollTarget;
@@ -54,6 +57,38 @@
   const turnQuat = new Quaternion();
   const orbit = new Quaternion();
   const offset = new Vector3();
+  const worldTurn = new Quaternion();
+
+  // The lights from the .glb and where they belong. Their parents are never
+  // moved, so local = world.
+  let lightsOf: Object3D | undefined;
+  let lights: { light: Object3D; position: Vector3; quaternion: Quaternion }[] =
+    [];
+  function findLights(root: Object3D) {
+    lightsOf = root;
+    lights = [];
+    root.traverse((o) => {
+      if (!(o as Light).isLight) return;
+      lights.push({
+        light: o,
+        position: o.position.clone(),
+        quaternion: o.quaternion.clone(),
+      });
+    });
+  }
+
+  /** Turns the lights and the environment map by `rotation` around `pivot`,
+   *  starting from where they belong. */
+  function turnLights(rotation: Quaternion, pivot: Vector3) {
+    for (const { light, position, quaternion } of lights) {
+      light.position
+        .subVectors(position, pivot)
+        .applyQuaternion(rotation)
+        .add(pivot);
+      light.quaternion.multiplyQuaternions(rotation, quaternion);
+    }
+    scene.environmentRotation.setFromQuaternion(rotation);
+  }
 
   /** Copies the Blender camera's lens, and its spot into basePos / baseQuat. */
   function readBlenderCamera(source: PerspectiveCamera, cam: PerspectiveCamera) {
@@ -79,6 +114,7 @@
     // Position: the Blender camera's spot.
     const source = model?.getObjectByName(CAMERA_NODE);
     if (!(source instanceof PerspectiveCamera)) return; // still loading
+    if (model && lightsOf !== model) findLights(model);
     readBlenderCamera(source, cam);
     cam.position.copy(basePos);
     cam.quaternion.copy(baseQuat);
@@ -91,7 +127,10 @@
       offset.subVectors(cam.position, turn.pivot).applyQuaternion(cam.quaternion.clone().invert());
       cam.position.copy(turn.pivot).add(offset.applyQuaternion(orbit));
       cam.quaternion.copy(orbit);
-    }
+      // The same orbit as a rotation in world space.
+      worldTurn.copy(baseQuat).invert().premultiply(orbit);
+    } else worldTurn.identity();
+    if (turn) turnLights(worldTurn, turn.pivot);
 
     // Lens shift.
     const panX = valueAt(progress, "cameraPan");
