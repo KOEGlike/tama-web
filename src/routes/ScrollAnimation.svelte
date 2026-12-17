@@ -1,13 +1,14 @@
 <!--
-  Drives a glTF animation clip from the page's scroll position:
-  top of the page = first frame, bottom = last frame.
+  Drives a glTF animation clip from the page's scroll position: each
+  section shows its `frame` (sections.ts), the frames in between play as
+  the page scrolls from one section to the next.
   Must be inside the Threlte <Canvas> (it uses useTask).
 -->
 <script lang="ts">
   import { useTask } from "@threlte/core";
   import type { Readable } from "svelte/store";
   import { LoopOnce, type AnimationAction } from "three";
-  import { readScrollProgress, smoothTowards } from "./sections";
+  import { FPS, frameAt, readScrollProgress, smoothTowards } from "./sections";
 
   let {
     actions,
@@ -38,7 +39,7 @@
     const action = $actions[clip];
     if (!action) return;
     current = current < 0 ? target : smoothTowards(current, target, delta);
-    action.time = current * action.getClip().duration;
+    action.time = Math.min(frameAt(current) / FPS, action.getClip().duration);
   });
 </script>
 

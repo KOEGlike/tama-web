@@ -1,6 +1,6 @@
 <!--
   Hides everything in the model except one node while the scroll is near a
-  section that sets `only` (sections.ts, ± ONLY_MARGIN). It hides the
+  section that sets `only` (sections.ts, ± ONLY_MARGIN frames). It hides the
   node's siblings at every level up to the model's root; lights are left
   alone so the lighting doesn't change.
   Must be inside the Threlte <Canvas>.
@@ -11,6 +11,7 @@
   import {
     ONLY_MARGIN,
     SECTIONS,
+    frameAt,
     readScrollProgress,
     smoothTowards,
   } from "./sections";
@@ -25,9 +26,12 @@
   let shownFor: string | undefined;
 
   function soloAt(p: number) {
-    const last = SECTIONS.length - 1;
+    const frame = frameAt(p);
     return SECTIONS.find(
-      (s, i) => s.only && Math.abs(p - i / last) <= ONLY_MARGIN,
+      (s) =>
+        s.only &&
+        frame >= s.frame - ONLY_MARGIN &&
+        frame <= (s.holdUntil ?? s.frame) + ONLY_MARGIN,
     )?.only;
   }
 
