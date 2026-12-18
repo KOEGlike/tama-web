@@ -168,6 +168,7 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
       ["Diffuse screen"]: THREE.MeshStandardMaterial;
       SHAPE_85: THREE.MeshStandardMaterial;
       SHAPE_102: THREE.MeshStandardMaterial;
+      TamaFaceGold: THREE.MeshStandardMaterial;
       TamaFaceOLED: THREE.MeshStandardMaterial;
       SHAPE_17: THREE.MeshStandardMaterial;
       ["SHAPE_1.002"]: THREE.MeshStandardMaterial;
@@ -196,7 +197,13 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
     dracoLoader: useDraco(),
   });
   // Hand-written: materials that use a Toon BSDF in Blender.
-  gltf.then(({ materials }) => applyToon(materials));
+  gltf.then(({ materials }) => {
+    applyToon(materials);
+    // Face pixels (materials made by tama_faces.py) are a screen, not a lit
+    // surface: skip tone mapping, which would wash the gold dollar out to cream.
+    for (const m of Object.values(materials))
+      if (m.userData.tama_face) m.toneMapped = false;
+  });
 
   export const { actions, mixer } = useGltfAnimations<ActionName>(
     () => $gltf,
@@ -717,7 +724,7 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
                 castShadow
                 receiveShadow
                 geometry={gltf.nodes.Face_dollar.geometry}
-                material={gltf.materials.TamaFaceOLED}
+                material={gltf.materials.TamaFaceGold}
                 scale={0}
               />
               <T.Mesh

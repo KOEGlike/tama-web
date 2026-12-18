@@ -21,7 +21,8 @@ How to use:
      The face picked in the Tama panel is the one shown when no animation plays.
 
 Running the script again when "TamaFace" already exists only ADDS the faces in
-FACES that are missing (keeping the empty's placement and everything else).
+FACES that are missing (keeping the empty's placement and everything else), and
+gives existing faces the material FACE_MATERIALS asks for.
 To rebuild from scratch, delete the "TamaFace" empty first.
 """
 
@@ -33,6 +34,12 @@ SIZE = 1.0          # width/height of the whole 16x16 sprite in Blender units
 FACING = "FRONT"    # "FRONT": upright, faces -Y (front view); "TOP": flat, faces +Z
 COLOR = (1.0, 1.0, 1.0, 1.0)   # pixel colour (white like SSD1306_WHITE). Blue OLED: (0.6, 0.9, 1.0, 1.0)
 EMISSION = 1.0      # glow strength, so the pixels look lit like a real OLED
+# Faces with their own colour: mood -> (material name, linear RGBA). The others
+# share "TamaFaceOLED" in COLOR. A material is only set up when it is created:
+# to change a colour afterwards, edit the material in Blender.
+FACE_MATERIALS = {
+    "dollar": ("TamaFaceGold", (1.0, 0.54, 0.01, 1.0)),  # golden yellow, #FFC21A in sRGB
+}
 MARK = "tama_face"  # custom property marking data this script made
 
 # --- Sprites (copied from the firmware) -------------------------------------
@@ -170,17 +177,29 @@ def face_mesh(name, rows):
     return mesh
 
 
-def make_material():
-    mat = bpy.data.materials.new("TamaFaceOLED")
+def make_material(name="TamaFaceOLED", color=COLOR, base=None):
+    """`base`: base colour, default `color`. Black makes the pixels ignore the
+    lights, so only the glow shows and the colour stays exact."""
+    base = color if base is None else base
+    mat = bpy.data.materials.new(name)
     mat[MARK] = True
     mat.use_nodes = True
     bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    bsdf.inputs["Base Color"].default_value = COLOR
-    bsdf.inputs["Emission Color"].default_value = COLOR
+    bsdf.inputs["Base Color"].default_value = base
+    bsdf.inputs["Emission Color"].default_value = color
     bsdf.inputs["Emission Strength"].default_value = EMISSION
     bsdf.inputs["Roughness"].default_value = 1.0
-    mat.diffuse_color = COLOR  # viewport solid-mode colour
+    mat.diffuse_color = color  # viewport solid-mode colour
     return mat
+
+
+def face_material(mood):
+    """The mood's material (see FACE_MATERIALS), created if it doesn't exist yet."""
+    if mood not in FACE_MATERIALS:
+        return bpy.data.materials.get("TamaFaceOLED") or make_material()
+    name, color = FACE_MATERIALS[mood]
+    # Black base: the lights would add to a coloured base and shift its hue.
+    return bpy.data.materials.get(name) or make_material(name, color, base=(0, 0, 0, 1))
 
 
 def cleanup():
@@ -226,17 +245,21 @@ def add_missing():
     without touching the rest (the empty's placement, its intro keys, ...)."""
     root = bpy.data.objects[ROOT_NAME]
     old_objs = {o.name[len("Face_"):]: o for o in root.children if o.name.startswith("Face_")}
+    for mood, obj in old_objs.items():
+        mat = face_material(mood)
+        if obj.data.materials[0] != mat:
+            obj.data.materials[0] = mat
+            print(f"Face_{mood} now uses {mat.name}")
     new_moods = [m for m in FACES if m not in old_objs]
     if not new_moods:
         print("No new faces to add")
         return
-    mat = bpy.data.materials.get("TamaFaceOLED") or make_material()
     sibling = next(iter(old_objs.values()))
 
     new_objs = {}
     for mood in new_moods:
         mesh = face_mesh(f"Face_{mood}", FACES[mood])
-        mesh.materials.append(mat)
+        mesh.materials.append(face_material(mood))
         obj = bpy.data.objects.new(f"Face_{mood}", mesh)
         obj.parent = root
         obj.matrix_parent_inverse = sibling.matrix_parent_inverse.copy()
@@ -282,11 +305,10 @@ def build():
     root.location = scene.cursor.location
     scene.collection.objects.link(root)
 
-    mat = make_material()
     face_objs = {}
     for mood in mood_names:
         mesh = face_mesh(f"Face_{mood}", FACES[mood])
-        mesh.materials.append(mat)
+        mesh.materials.append(face_material(mood))
         obj = bpy.data.objects.new(f"Face_{mood}", mesh)
         obj.parent = root
         # Static state (no animation playing): only "happy" is visible.

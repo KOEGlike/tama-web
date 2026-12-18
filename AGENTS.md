@@ -61,7 +61,7 @@ for a in j.get('animations', []):
 EOF
 ```
 
-Expected: all 41 materials have data, 6 morph primitives (3 switches × 2), and the clips `intro`, `dollar`, `happy`, `neutral`, `sad`, `sleep` plus any new ones.
+Expected: all 42 materials have data, 6 morph primitives (3 switches × 2), and the clips `intro`, `dollar`, `happy`, `neutral`, `sad`, `sleep` plus any new ones.
 
 ## 2. Regenerating `Tama.svelte`
 
@@ -93,7 +93,7 @@ Current API:
 - `tama.actions` and `tama.mixer` are exported (`bind:this`) for playing clips from outside, e.g. `ScrollAnimation.svelte`.
 
 The hand-written parts to carry over:
-1. `useStage`, `useTask` and `useThrelte` in the `@threlte/core` import, and `import { asset } from "$app/paths"` with the `asset("tama.glb")` load path; also `import { applyToon } from "./toon"` and the `gltf.then(({ materials }) => applyToon(materials))` line after `useGltf`;
+1. `useStage`, `useTask` and `useThrelte` in the `@threlte/core` import, and `import { asset } from "$app/paths"` with the `asset("tama.glb")` load path; also `import { applyToon } from "./toon"` and the `gltf.then(...)` block after `useGltf` (calls `applyToon(materials)` and sets `toneMapped = false` on the face materials, marked `userData.tama_face`, so the gold dollar keeps its colour);
 2. `face`, `buttons` and `lights` in the `$props()` destructuring and its type;
 3. everything between `// ---- Hand-written: face + button props` and `// ---- end hand-written ----`;
 4. `visible={lights}` on the `<T.PointLight name="Light">` and `<T.DirectionalLight name="Sun">`;
