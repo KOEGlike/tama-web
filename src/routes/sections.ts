@@ -34,6 +34,10 @@ export type Section = {
   /** Show only this node of the model (and what's inside it) around this
    *  stop, ± ONLY_MARGIN frames. Lights stay on. */
   only?: string;
+  /** The page doesn't snap here, so scrolling flows past: the model goes
+   *  through this stop's spot without slowing down (it only eases to a halt
+   *  at stops where the page can rest). */
+  passThrough?: boolean;
 };
 
 const LEFT = -0.25;
@@ -84,8 +88,16 @@ export const SECTIONS: Section[] = [
     modelY: 0,
     modelScale: 0.9,
   },
-  // Gallery: the band of cards runs across Tama.
-  { id: "gallery", frame: 60, modelX: 0, modelY: 0, modelScale: 0.9 },
+  // Gallery: the band of cards runs across Tama. No snap point on the page
+  // (+page.svelte), so Tama sweeps through without stopping.
+  {
+    id: "gallery",
+    frame: 60,
+    modelX: 0,
+    modelY: 0,
+    modelScale: 0.9,
+    passThrough: true,
+  },
   // FAQ on the left, Tama on the right.
   {
     id: "faq",
@@ -176,8 +188,10 @@ function modelXOf(s: Section) {
   return centre / w - 0.5;
 }
 
-/** Where the model sits and how big it is at an intro frame: eases from one
- *  stop's spot and size (or the end of its hold) to the next stop's.
+/** Where the model sits and how big it is at an intro frame. It eases out
+ *  of each stop where the page can rest (from the end of its hold) and into
+ *  the next one; `passThrough` stops in between are passed at speed (the
+ *  eased frame runs linearly through their spots).
  *  `shiftX[i]` is added to stop i's sideways spot (screen-width fraction);
  *  `centred` ignores the spots themselves (narrow screens). */
 export function modelPlaceAt(
@@ -192,22 +206,40 @@ export function modelPlaceAt(
     y: SECTIONS[i].modelY,
     scale: SECTIONS[i].modelScale,
   });
-  for (let i = 0; i < SECTIONS.length - 1; i++) {
-    const s = SECTIONS[i];
-    const next = SECTIONS[i + 1];
-    const from = Math.max(s.frame, s.holdUntil ?? s.frame);
-    if (frame <= from) return placeOf(i);
-    if (frame < next.frame) {
-      const t = smoothstep((frame - from) / (next.frame - from));
-      // Ease the size in log space, so growing and shrinking look even.
-      return {
-        x: xOf(i) + (xOf(i + 1) - xOf(i)) * t,
-        y: s.modelY + (next.modelY - s.modelY) * t,
-        scale: s.modelScale * (next.modelScale / s.modelScale) ** t,
-      };
+  // Ease the size in log space, so growing and shrinking look even.
+  const between = (i: number, j: number, t: number) => ({
+    x: xOf(i) + (xOf(j) - xOf(i)) * t,
+    y: SECTIONS[i].modelY + (SECTIONS[j].modelY - SECTIONS[i].modelY) * t,
+    scale:
+      SECTIONS[i].modelScale *
+      (SECTIONS[j].modelScale / SECTIONS[i].modelScale) ** t,
+  });
+
+  const last = SECTIONS.length - 1;
+  const rests = SECTIONS.flatMap((s, i) =>
+    i === 0 || i === last || !s.passThrough ? [i] : [],
+  );
+  for (let k = 0; k < rests.length - 1; k++) {
+    const a = rests[k];
+    const b = rests[k + 1];
+    const from = Math.max(SECTIONS[a].frame, SECTIONS[a].holdUntil ?? 0);
+    const to = SECTIONS[b].frame;
+    if (frame <= from) return placeOf(a);
+    if (frame >= to) continue;
+    // One ease from rest to rest, then straight through the spots between.
+    const eased = from + smoothstep((frame - from) / (to - from)) * (to - from);
+    let i = a;
+    let at = from;
+    for (let j = a + 1; j <= b; j++) {
+      const next = SECTIONS[j].frame;
+      if (eased <= next && next > at)
+        return between(i, j, (eased - at) / (next - at));
+      i = j;
+      at = Math.max(at, next);
     }
+    return placeOf(b);
   }
-  return placeOf(SECTIONS.length - 1);
+  return placeOf(last);
 }
 
 /** Moves `current` toward `target`, frame-rate independent. */
