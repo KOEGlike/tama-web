@@ -1,27 +1,29 @@
 /**
- * Scroll story: one screen-tall section per key point of the intro animation.
- * Each section names the intro frame shown while it is on screen; scrolling
- * from one section to the next plays the frames in between. The Blender
- * camera keeps the model centred, so the website places and sizes it on
- * screen.
+ * Scroll story: one stop per key point of the intro animation. Each stop is
+ * an element on the page with the stop's `id` (see +page.svelte); while it is
+ * at the top of the screen the intro shows the stop's `frame`, and scrolling
+ * from one stop to the next plays the frames in between. The Blender camera
+ * keeps the model centred, so the website places and sizes it on screen.
  *
- * Edit the text here, the frames, and where the model sits and how big it is
- * for each one.
+ * The page's text lives in content.ts. Edit the frames here, and where the
+ * model sits and how big it is at each stop.
  */
 export type Section = {
-  title: string;
-  body: string;
-  /** Where the text goes on wide screens. On narrow (portrait) screens the
-   *  text is always below the model. */
-  text: "left" | "right" | "bottom";
-  /** The intro frame (Blender's frame number) shown at this section. */
+  /** The element (and #anchor) of this stop on the page. */
+  id: string;
+  /** The intro frame (Blender's frame number) shown at this stop. */
   frame: number;
-  /** Keep the model at this section's spot until this frame, then move it
-   *  toward the next section's spot. */
+  /** Keep the model at this stop's spot until this frame, then move it
+   *  toward the next stop's spot. */
   holdUntil?: number;
+  /** The id of the page element the model sits beside: its centre goes
+   *  halfway between that element and the far edge of the screen (measured
+   *  every frame, so it follows the layout). Overrides `modelX`. */
+  beside?: string;
   /** Where the model's centre sits sideways, as a fraction of the screen
    *  width from the middle: -0.25 = a quarter of the way in from the left,
-   *  0.25 = from the right. Ignored on narrow screens (text goes below). */
+   *  0.25 = from the right. Used without `beside`, and before the page is
+   *  laid out. Ignored on narrow screens (centred there). */
   modelX: number;
   /** Where the model sits vertically, as a fraction of the screen height
    *  from the middle: positive = higher. */
@@ -30,40 +32,78 @@ export type Section = {
    *  80 % of that. A zoom: the perspective doesn't change. */
   modelScale: number;
   /** Show only this node of the model (and what's inside it) around this
-   *  section, ± ONLY_MARGIN frames. Lights stay on. */
+   *  stop, ± ONLY_MARGIN frames. Lights stay on. */
   only?: string;
 };
 
+const LEFT = -0.25;
+const RIGHT = 0.25;
+
 export const SECTIONS: Section[] = [
+  // Landing: text on the left, Tama on the right.
   {
-    title: "Meet Tama",
-    body: "Filler text: a tiny handheld companion, built from scratch. Scroll down to take it apart.",
-    text: "left",
+    id: "home",
     frame: 1,
-    modelX: 0.25,
+    beside: "home-content",
+    modelX: RIGHT,
     modelY: 0,
     modelScale: 0.8,
   },
+  // Steps (the accordion on the right opens each one at its frame).
+  // PCB: only the board shows, so turning it doesn't reveal the other parts.
   {
-    title: "Inside the case",
-    body: "Filler text: lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
-    text: "right",
+    id: "pcb",
     frame: 20,
-    holdUntil: 50,
-    modelX: -0.25,
+    beside: "steps-panel",
+    modelX: LEFT,
+    modelY: 0,
+    modelScale: 0.8,
+    only: "PCB",
+  },
+  {
+    id: "case",
+    frame: 30,
+    beside: "steps-panel",
+    modelX: LEFT,
     modelY: 0,
     modelScale: 0.8,
   },
   {
-    title: "All together",
-    body: "Filler text: duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.",
-    text: "left",
+    id: "firmware",
+    frame: 40,
+    beside: "steps-panel",
+    modelX: LEFT,
+    modelY: 0,
+    modelScale: 0.8,
+  },
+  {
+    id: "funding",
+    frame: 50,
+    beside: "steps-panel",
+    modelX: LEFT,
+    modelY: 0,
+    modelScale: 0.8,
+  },
+  // Gallery: the band of cards runs across Tama.
+  { id: "gallery", frame: 60, modelX: 0, modelY: 0, modelScale: 0.8 },
+  // FAQ on the left, Tama on the right.
+  {
+    id: "faq",
     frame: 70,
-    modelX: 0.25,
+    beside: "faq-content",
+    modelX: RIGHT,
     modelY: 0,
     modelScale: 0.8,
   },
 ];
+
+/** Intro frames (Blender frame numbers, both ends included) where the face
+ *  switches rapidly between the moods ... */
+export const FACE_CYCLE_FRAMES: [number, number] = [33, 41];
+/** ... how long each face shows there (ms) ... */
+export const FACE_CYCLE_MS = 150;
+/** ... and where the face is the dollar. */
+export const DOLLAR_FRAMES: [number, number] = [43, 51];
 
 /** Blender's frame rate for the intro: clip time = frame / FPS. */
 export const FPS = 10;
@@ -71,18 +111,45 @@ export const FPS = 10;
 /** How far around a section's frame its `only` applies, in frames. */
 export const ONLY_MARGIN = 3;
 
-/** Screens narrower than this (Tailwind's `md`) put the text below the model
- *  and keep the model centred sideways. */
+/** Screens narrower than this (Tailwind's `md`) keep the model centred
+ *  sideways (the page's panels go below it) ... */
 export const WIDE_SCREEN = 768;
+/** ... show it this much smaller than `modelScale` (the camera's fov is
+ *  vertical, so on a tall, narrow screen it would fill the width) ... */
+export const NARROW_SCALE = 0.6;
+/** ... and this much higher (fraction of the screen height, added to
+ *  `modelY`), above the panels. */
+export const NARROW_LIFT = 0.22;
 
 /** How quickly the camera and animation catch up with the scroll position
  *  (higher = snappier, 0 = follows the scrollbar exactly). */
 export const SCROLL_SMOOTHING = 8;
 
-/** Page scroll progress: 0 at the top, 1 at the bottom. */
+/** Page scroll progress: 0 at the first stop, 1 at the last one (and past
+ *  it, e.g. at the footer). Measured from where the stops' elements are, so
+ *  a stop may be taller than the screen. */
 export function readScrollProgress() {
-  const max = document.documentElement.scrollHeight - window.innerHeight;
-  return max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+  const last = SECTIONS.length - 1;
+  const y = window.scrollY;
+  const tops: number[] = [];
+  for (const s of SECTIONS) {
+    const el = document.getElementById(s.id);
+    // Not on the page yet: assume one screen per stop.
+    if (!el) return Math.min(1, Math.max(0, y / window.innerHeight / last));
+    tops.push(el.getBoundingClientRect().top + y);
+  }
+  if (y <= tops[0]) return 0;
+  for (let i = 0; i < last; i++)
+    if (y < tops[i + 1])
+      return (i + (y - tops[i]) / (tops[i + 1] - tops[i])) / last;
+  return 1;
+}
+
+/** How far (px) the page is scrolled past the last stop, e.g. down to the
+ *  footer. The model scrolls up by this much, with the page. */
+export function scrollPastEnd() {
+  const el = document.getElementById(SECTIONS[SECTIONS.length - 1].id);
+  return el ? Math.max(0, -el.getBoundingClientRect().top) : 0;
 }
 
 /** The intro frame for a scroll progress: section i sits at progress
@@ -97,31 +164,50 @@ export function frameAt(progress: number) {
 
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
 
-const placeOf = (s: Section) => ({
-  x: s.modelX,
-  y: s.modelY,
-  scale: s.modelScale,
-});
+/** A stop's sideways spot (see `modelX`): with `beside`, halfway between
+ *  that element and the far edge of the screen. */
+function modelXOf(s: Section) {
+  const el = s.beside ? document.getElementById(s.beside) : null;
+  if (!el) return s.modelX;
+  const r = el.getBoundingClientRect();
+  const w = document.documentElement.clientWidth; // the canvas' width
+  const onLeft = r.left + r.width / 2 < w / 2;
+  const centre = onLeft ? (r.right + w) / 2 : r.left / 2;
+  return centre / w - 0.5;
+}
 
 /** Where the model sits and how big it is at an intro frame: eases from one
- *  section's spot and size (or the end of its hold) to the next section's. */
-export function modelPlaceAt(frame: number) {
+ *  stop's spot and size (or the end of its hold) to the next stop's.
+ *  `shiftX[i]` is added to stop i's sideways spot (screen-width fraction);
+ *  `centred` ignores the spots themselves (narrow screens). */
+export function modelPlaceAt(
+  frame: number,
+  shiftX: number[] = [],
+  centred = false,
+) {
+  const xOf = (i: number) =>
+    (centred ? 0 : modelXOf(SECTIONS[i])) + (shiftX[i] ?? 0);
+  const placeOf = (i: number) => ({
+    x: xOf(i),
+    y: SECTIONS[i].modelY,
+    scale: SECTIONS[i].modelScale,
+  });
   for (let i = 0; i < SECTIONS.length - 1; i++) {
     const s = SECTIONS[i];
     const next = SECTIONS[i + 1];
     const from = Math.max(s.frame, s.holdUntil ?? s.frame);
-    if (frame <= from) return placeOf(s);
+    if (frame <= from) return placeOf(i);
     if (frame < next.frame) {
       const t = smoothstep((frame - from) / (next.frame - from));
       // Ease the size in log space, so growing and shrinking look even.
       return {
-        x: s.modelX + (next.modelX - s.modelX) * t,
+        x: xOf(i) + (xOf(i + 1) - xOf(i)) * t,
         y: s.modelY + (next.modelY - s.modelY) * t,
         scale: s.modelScale * (next.modelScale / s.modelScale) ** t,
       };
     }
   }
-  return placeOf(SECTIONS[SECTIONS.length - 1]);
+  return placeOf(SECTIONS.length - 1);
 }
 
 /** Moves `current` toward `target`, frame-rate independent. */

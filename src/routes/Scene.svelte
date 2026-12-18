@@ -17,6 +17,12 @@
   import { useThrelte } from "@threlte/core";
   import { PMREMGenerator } from "three";
   import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+  import { scrollState } from "./scroll-state.svelte";
+  import {
+    DOLLAR_FRAMES,
+    FACE_CYCLE_FRAMES,
+    FACE_CYCLE_MS,
+  } from "./sections";
 
   let tama = $state<ReturnType<typeof Tama>>();
   let tamaRef = $state<import("three").Group>();
@@ -48,6 +54,28 @@
 
   // Cursor look + drag (TamaInteraction writes it, ScrollCamera applies it).
   const turn: Turn = { rotation: new Quaternion(), pivot: new Vector3() };
+
+  // The scroll story overrides the face at some frames (sections.ts): it
+  // switches rapidly through the moods in FACE_CYCLE_FRAMES and shows the
+  // dollar in DOLLAR_FRAMES. Elsewhere it's `face` (switches, F key).
+  // A Blender frame n lasts from n to n + 1, hence floor().
+  const storyFrame = $derived(Math.floor(scrollState.frame));
+  const within = (f: number, [from, to]: [number, number]) =>
+    f >= from && f <= to;
+  const cycling = $derived(within(storyFrame, FACE_CYCLE_FRAMES));
+  let cycleStep = $state(0);
+  $effect(() => {
+    if (!cycling) return;
+    const timer = setInterval(() => cycleStep++, FACE_CYCLE_MS);
+    return () => clearInterval(timer);
+  });
+  const shownFace = $derived(
+    within(storyFrame, DOLLAR_FRAMES)
+      ? "dollar"
+      : cycling
+        ? BUTTON_FACES[cycleStep % BUTTON_FACES.length]
+        : face,
+  );
 
   // Clicking a switch presses it, and on release shows a random other face
   // from BUTTON_FACES.
@@ -96,14 +124,20 @@
 
 <svelte:window {onkeydown} {onkeyup} />
 
-<Tama bind:this={tama} bind:ref={tamaRef} {face} {buttons} {lights} />
+<Tama
+  bind:this={tama}
+  bind:ref={tamaRef}
+  face={shownFace}
+  {buttons}
+  {lights}
+/>
 
 <!-- Scrolling the page plays the intro animation and pans the camera
      (text and pan amounts: sections.ts) -->
 {#if tama}
   <ScrollAnimation actions={tama.actions} clip="intro" />
 {/if}
-<ScrollCamera model={tamaRef} {turn} />
+<ScrollCamera model={tamaRef} {turn} actions={tama?.actions} mixer={tama?.mixer} />
 <TamaInteraction model={tamaRef} {turn} {onpress} />
 <!-- Shows only one part around sections that ask for it (sections.ts `only`) -->
 <ScrollSolo model={tamaRef} />

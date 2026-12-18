@@ -3,7 +3,39 @@
 @plugin '@tailwindcss/forms';
 @plugin '@tailwindcss/typography';
 
-/* Site font: VT323 (pixel font, loaded from Google Fonts above). */
+/* Site font: VT323 (pixel font, loaded from Google Fonts above).
+   Accent colour: use as text-accent, bg-accent, border-accent, ... */
 @theme {
 	--font-sans: 'VT323', ui-monospace, monospace;
+	--color-accent: #678fc6;
+
+	/* Gallery band: slides left by its own width (set --marquee-duration). */
+	--animate-marquee: marquee var(--marquee-duration, 40s) linear infinite;
+	@keyframes marquee {
+		to {
+			transform: translateX(-100%);
+		}
+	}
+}
+
+/* Panels (everything with a background): see-through, blurred like the Game
+   of Life behind them (GameOfLife.svelte sets --life-blur to its own blur),
+   with a white border. Round them with a rounded-* class. */
+@utility glass {
+	background-color: rgb(0 0 0 / 0.3);
+	-webkit-backdrop-filter: blur(var(--life-blur, 1.25rem));
+	backdrop-filter: blur(var(--life-blur, 1.25rem));
+	border: 2px solid white;
+}
+
+:focus-visible {
+	outline: 2px solid var(--color-accent);
+	outline-offset: 3px;
+}
+
+/* Top-bar links glide to their section (unless the visitor asked for less motion). */
+@media (prefers-reduced-motion: no-preference) {
+	html {
+		scroll-behavior: smooth;
+	}
 }

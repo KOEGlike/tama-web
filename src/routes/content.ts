@@ -1,0 +1,132 @@
+import type { asset } from "$app/paths";
+
+/**
+ * The page's text. The scroll stops (frames, where the model sits) are in
+ * sections.ts; a step's `id` must match its stop there.
+ * Text marked "Filler" and the gallery entries are placeholders.
+ */
+
+export const HERO = {
+  title: "Meet Tama",
+  body: "Build your own Tamagotchi: design the board, print the case and write the firmware that brings it to life.",
+  cta: "See how to build one",
+};
+
+export type Step = { id: string; title: string; body: string };
+
+/** In build order; the accordion opens each one at its stop's frame. */
+export const STEPS: Step[] = [
+  {
+    id: "pcb",
+    title: "PCB",
+    body: "Design the circuit board that holds the screen and the three buttons, then get it made.",
+  },
+  {
+    id: "case",
+    title: "Case",
+    body: "Model a case that fits around the board and the screen, then 3D print it.",
+  },
+  {
+    id: "firmware",
+    title: "Firmware",
+    body: "Write the code that draws the faces and reacts to the buttons.",
+  },
+  {
+    id: "funding",
+    title: "Get funded",
+    body: "Filler text: share what you built and get the parts funded.",
+  },
+];
+
+/** This site's source code. */
+export const SOURCE_URL = "https://github.com/KOEGlike/tama-web";
+
+export type Build = {
+  project: string;
+  creator: string;
+  age: number;
+  country: string;
+  /** The project's repository: clicking the card opens it (new tab). */
+  repo: string;
+  /** A photo in static/ (e.g. "gallery/pocket-pal.jpg": checked, so it
+   *  must exist). Without one, the card shows a pixel face. */
+  image?: Parameters<typeof asset>[0];
+};
+
+/** Placeholders: replace with real builds (the repos point at this site's
+ *  own for now). */
+export const GALLERY: Build[] = [
+  {
+    project: "Pocket Pal",
+    creator: "Jane Doe",
+    age: 16,
+    country: "Hungary",
+    repo: SOURCE_URL,
+  },
+  {
+    project: "Bitbuddy",
+    creator: "John Doe",
+    age: 15,
+    country: "Canada",
+    repo: SOURCE_URL,
+  },
+  {
+    project: "Tama Mk II",
+    creator: "Alex Doe",
+    age: 17,
+    country: "India",
+    repo: SOURCE_URL,
+  },
+  {
+    project: "Glowpet",
+    creator: "Sam Doe",
+    age: 14,
+    country: "Brazil",
+    repo: SOURCE_URL,
+  },
+  {
+    project: "Pixel Pup",
+    creator: "Kim Doe",
+    age: 18,
+    country: "Japan",
+    repo: SOURCE_URL,
+  },
+  {
+    project: "Desk Friend",
+    creator: "Lee Doe",
+    age: 16,
+    country: "Kenya",
+    repo: SOURCE_URL,
+  },
+];
+
+export const FAQ: { question: string; answer: string }[] = [
+  {
+    question: "Do I need to know electronics?",
+    answer: "Filler text: no, each step explains what you need as you go.",
+  },
+  {
+    question: "What does it cost?",
+    answer:
+      "Filler text: lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+  },
+  {
+    question: "Who can take part?",
+    answer:
+      "Filler text: sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
+  },
+  {
+    question: "How long does it take?",
+    answer:
+      "Filler text: duis aute irure dolor in reprehenderit in voluptate velit esse.",
+  },
+];
+
+/** The top bar's links: each covers the stops (sections.ts ids) it is
+ *  highlighted for, and jumps to the first. */
+export const NAV = [
+  { label: "Home", stops: ["home"] },
+  { label: "Steps", stops: ["pcb", "case", "firmware", "funding"] },
+  { label: "Gallery", stops: ["gallery"] },
+  { label: "FAQ", stops: ["faq"] },
+];

@@ -195,7 +195,10 @@
       cellPx = cell;
       gl!.uniform1f(uniform("u_line"), line);
       // CSS blur is in CSS pixels; scale it with the cell so it looks the same everywhere.
-      canvas.style.filter = `blur(${((cell / dpr) * BLUR_TO_CELL_RATIO).toFixed(2)}px)`;
+      const blur = `${((cell / dpr) * BLUR_TO_CELL_RATIO).toFixed(2)}px`;
+      canvas.style.filter = `blur(${blur})`;
+      // The page's panels blur what's behind them by the same amount (.glass).
+      document.documentElement.style.setProperty("--life-blur", blur);
 
       const newCols = Math.ceil(w / cell);
       const newRows = Math.ceil(h / cell);
@@ -437,6 +440,7 @@
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      document.documentElement.style.removeProperty("--life-blur");
       window.removeEventListener("pointermove", onpointermove);
       document.removeEventListener("pointerout", onpointerout);
       gl.getExtension("WEBGL_lose_context")?.loseContext();

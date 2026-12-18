@@ -1,16 +1,41 @@
 <script lang="ts">
   import { Canvas } from "@threlte/core";
+  import { asset } from "$app/paths";
   import Scene from "./Scene.svelte";
   import GameOfLife from "./GameOfLife.svelte";
+  import PixelFace from "./PixelFace.svelte";
   import { SECTIONS } from "./sections";
+  import { scrollState, trackScroll } from "./scroll-state.svelte";
+  import { FAQ, GALLERY, HERO, NAV, SOURCE_URL, STEPS } from "./content";
+  import logo from "#lib/assets/logo.svg";
 
-  // Wide screens: text beside / below the model. Narrow screens: always
-  // in the bottom part of the screen.
-  const PLACE = {
-    left: "items-end md:items-center md:justify-start",
-    right: "items-end md:items-center md:justify-end",
-    bottom: "items-end md:justify-center",
-  };
+  $effect(trackScroll);
+
+  const frameOf = (id: string) => SECTIONS.find((s) => s.id === id)!.frame;
+
+  // The open step: the last one whose frame the intro has reached, and the
+  // first (PCB) until then, so the accordion arrives with it open. Half a
+  // frame of slack, as the smoothed frame only creeps up to a stop.
+  const activeStep = $derived(
+    Math.max(
+      0,
+      STEPS.findLastIndex((s) => scrollState.frame >= frameOf(s.id) - 0.5),
+    ),
+  );
+
+  // The top-bar link for the stop the page is closest to.
+  const activeNav = $derived.by(() => {
+    const i = Math.min(SECTIONS.length - 1, Math.round(scrollState.stop));
+    return NAV.findIndex((n) => n.stops.includes(SECTIONS[i].id));
+  });
+
+  // The gallery band loops: copies of the cards side by side, all sliding
+  // left by one copy's width and starting over. Enough copies to cover a
+  // screen twice the width of one copy; the extra ones are hidden from
+  // screen readers and the keyboard.
+  const BAND_COPIES = 3;
+  /** Seconds per card, i.e. how slowly the band slides. */
+  const BAND_SECONDS_PER_CARD = 7;
 </script>
 
 <!-- Background first, so the (transparent) 3D canvas draws on top of it. -->
@@ -23,34 +48,221 @@
   </Canvas>
 </div>
 
-<!-- One screen-tall section per key point of the intro (sections.ts). The
-     scene and background stay fixed; scrolling through these drives the
-     intro and pans the camera. Clicks pass through to the 3D scene. -->
-<main class="pointer-events-none relative z-10">
-  {#each SECTIONS as section}
-    <section
-      class="opacity-0 flex h-screen snap-start snap-always px-6 pb-12 md:px-16 md:pb-16 {PLACE[
-        section.text
-      ]}"
-    >
-      <div
-        class="pointer-events-auto max-w-md text-white
-                    {section.text === 'bottom' ? 'md:text-center' : ''}"
+<!-- Hack Club flag in the top left, the top bar (a link to each main
+     section) in the top right. -->
+<header>
+  <a href="https://hackclub.com" class="fixed top-4 left-4 z-30 md:top-6 md:left-6">
+    <img src={logo} alt="Hack Club" class="w-20 md:w-32" />
+  </a>
+  <nav
+    aria-label="Sections"
+    class="glass fixed top-4 right-4 z-30 rounded-full px-4 md:top-6 md:right-6 md:px-5"
+  >
+    <ul class="flex gap-3 text-xl md:gap-5 md:text-2xl">
+      {#each NAV as item, i}
+        <li>
+          <a
+            href="#{item.stops[0]}"
+            class="block py-1 transition-colors hover:text-accent {activeNav ===
+            i
+              ? 'text-accent'
+              : 'text-white'}"
+            aria-current={activeNav === i ? "location" : undefined}
+          >
+            {item.label}
+          </a>
+        </li>
+      {/each}
+    </ul>
+  </nav>
+</header>
+
+<!-- The scroll story: an element per stop in sections.ts (matching `id`).
+     The scene and background stay fixed; scrolling from stop to stop plays
+     the intro and moves the camera. Clicks outside the panels pass through
+     to the 3D scene. -->
+<main class="pointer-events-none relative z-10 text-white">
+  <!-- Landing: text on the left, Tama on the right. -->
+  <section
+    id="home"
+    class="flex h-screen snap-start snap-always items-end px-6 pb-16 md:items-center md:px-16 md:pb-0"
+  >
+    <div id="home-content" class="pointer-events-auto">
+      <h1 class="text-7xl leading-none md:text-9xl">{HERO.title}</h1>
+      <p class="mt-4 max-w-md text-2xl text-neutral-300 md:text-3xl">
+        {HERO.body}
+      </p>
+      <a
+        href="#pcb"
+        class="glass mt-8 inline-block rounded-full px-6 py-2 text-2xl transition-colors hover:border-accent hover:text-accent"
       >
-        <h2 class="text-5xl md:text-7xl">{section.title}</h2>
-        <p class="mt-4 text-xl text-neutral-300 md:text-2xl">
-          {section.body}
-        </p>
+        {HERO.cta}
+      </a>
+    </div>
+  </section>
+
+  <!-- Steps: a stop per step; the accordion stays on screen through all of
+       them and opens the step whose frame the intro has reached. -->
+  <section id="steps" aria-labelledby="steps-title" class="relative">
+    {#each STEPS as step}
+      <div id={step.id} class="h-screen snap-start snap-always"></div>
+    {/each}
+    <div class="absolute inset-0">
+      <div
+        class="sticky top-0 flex h-screen items-end px-4 pb-6 md:items-center md:justify-end md:px-16 md:pb-0"
+      >
+        <h2 id="steps-title" class="sr-only">How to build one</h2>
+        <ol
+          id="steps-panel"
+          class="pointer-events-auto flex h-[40vh] w-full gap-2 md:h-[min(70vh,38rem)] md:w-[min(46vw,42rem)] md:gap-3"
+        >
+          {#each STEPS as step, i}
+            {@const open = i === activeStep}
+            <li
+              class="glass flex min-w-0 overflow-hidden rounded-3xl transition-[flex-grow] duration-500 ease-out
+                {open ? 'grow' : 'grow-0'} shrink-0 basis-12 md:basis-16"
+              style:border-color={open ? "var(--color-accent)" : undefined}
+              aria-current={open ? "step" : undefined}
+            >
+              <a
+                href="#{step.id}"
+                class="flex h-full w-full flex-col"
+                aria-label={open ? undefined : `Step ${i + 1}: ${step.title}`}
+              >
+                <!-- Fixed width, so the text is clipped, not rewrapped,
+                     while the step opens and closes. -->
+                <div class="w-44 px-3 pt-3 md:w-80 md:px-5 md:pt-4">
+                  <p class="flex items-baseline gap-3">
+                    <span class="w-6 text-center text-5xl md:w-6 md:text-6xl"
+                      >{i + 1}</span
+                    >
+                    <span
+                      class="text-3xl transition-opacity duration-300 md:text-4xl
+                        {open ? 'opacity-100' : 'opacity-0'}">{step.title}</span
+                    >
+                  </p>
+                  <p
+                    class="mt-3 text-xl text-neutral-300 transition-opacity duration-300 md:mt-4 md:text-2xl
+                      {open ? 'opacity-100 delay-200' : 'opacity-0'}"
+                  >
+                    {step.body}
+                  </p>
+                </div>
+              </a>
+            </li>
+          {/each}
+        </ol>
       </div>
-    </section>
-  {/each}
+    </div>
+  </section>
+
+  <!-- Gallery: a band of builds across the middle, over Tama. The one stop
+       the page doesn't snap to: scrolling flows past it. -->
+  <section
+    id="gallery"
+    aria-labelledby="gallery-title"
+    class="flex h-screen flex-col justify-center gap-4"
+  >
+    <h2 id="gallery-title" class="px-6 text-5xl md:px-16 md:text-6xl">
+      Gallery
+    </h2>
+    <!-- Paused while hovered, so a card holds still to be clicked. With
+         reduced motion: one still copy that scrolls sideways by hand. -->
+    <div
+      class="group pointer-events-auto flex overflow-hidden motion-reduce:overflow-x-auto"
+      style:--marquee-duration="{GALLERY.length * BAND_SECONDS_PER_CARD}s"
+    >
+      {#each { length: BAND_COPIES }, copy}
+        <ul
+          class="flex shrink-0 animate-marquee py-1 group-hover:[animation-play-state:paused] motion-reduce:animate-none
+            {copy > 0 ? 'motion-reduce:hidden' : ''}"
+          aria-hidden={copy > 0 ? "true" : undefined}
+        >
+          {#each GALLERY as build}
+            <!-- Padding, not a flex gap, so the copies repeat exactly. -->
+            <li class="w-60 shrink-0 pl-4 md:w-68">
+              <a
+                href={build.repo}
+                target="_blank"
+                rel="noopener noreferrer"
+                tabindex={copy > 0 ? -1 : undefined}
+                class="glass block rounded-2xl p-3 transition-colors hover:border-accent"
+              >
+                <div
+                  class="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-black/40"
+                >
+                  {#if build.image}
+                    <img
+                      src={asset(build.image)}
+                      alt={build.project}
+                      class="h-full w-full object-cover"
+                    />
+                  {:else}
+                    <PixelFace class="h-3/4 text-accent" />
+                  {/if}
+                </div>
+                <h3 class="mt-3 text-2xl font-bold">{build.project}</h3>
+                <p class="text-xl text-neutral-300">
+                  {build.creator}, {build.age}, {build.country}
+                </p>
+              </a>
+            </li>
+          {/each}
+        </ul>
+      {/each}
+    </div>
+  </section>
+
+  <!-- FAQ on the left, Tama on the right. -->
+  <section
+    id="faq"
+    aria-labelledby="faq-title"
+    class="flex min-h-screen snap-start snap-always items-end px-4 pt-24 pb-6 md:items-center md:px-16 md:pb-0"
+  >
+    <div
+      id="faq-content"
+      class="pointer-events-auto w-full md:w-[min(46vw,36rem)]"
+    >
+      <h2 id="faq-title" class="text-5xl md:text-6xl">FAQ</h2>
+      <div class="mt-4 flex flex-col gap-3">
+        {#each FAQ as item}
+          <details class="glass group rounded-2xl px-5 py-3">
+            <summary
+              class="flex cursor-pointer list-none items-baseline justify-between gap-4 text-2xl md:text-3xl"
+            >
+              {item.question}
+              <span
+                class="text-accent transition-transform group-open:rotate-45"
+                aria-hidden="true">+</span
+              >
+            </summary>
+            <p class="mt-2 text-xl text-neutral-300 md:text-2xl">
+              {item.answer}
+            </p>
+          </details>
+        {/each}
+      </div>
+    </div>
+  </section>
+
+  <footer class="pointer-events-auto snap-end px-4 pb-4 md:px-6 md:pb-6">
+    <div
+      class="glass flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 rounded-2xl px-6 py-4 text-xl md:text-2xl"
+    >
+      <p>Tama, a Tamagotchi you build yourself.</p>
+      <ul class="flex gap-6">
+        <li><a href="https://hackclub.com" class="hover:text-accent">Hack Club</a></li>
+        <li><a href={SOURCE_URL} class="hover:text-accent">Source code</a></li>
+      </ul>
+    </div>
+  </footer>
 </main>
 
 <style>
-  /* Magnetic scrolling: the page always comes to rest on a section, i.e. on
-       one of the intro's key points. `snap-always` on the sections stops a
-       fast flick from skipping one. Use `proximity` instead of `mandatory`
-       to only snap when the scroll ends close to a section. */
+  /* Magnetic scrolling: the page comes to rest on a stop, i.e. on one of
+     the intro's key points. `snap-always` on the stops keeps a fast flick
+     from skipping one. `proximity` only snaps when the scroll ends close to
+     a stop (`mandatory` always does). */
   :global(html) {
     scroll-snap-type: y proximity;
   }
