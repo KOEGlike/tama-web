@@ -4,7 +4,8 @@
   moves from there as the page scrolls, easing between sections
   (sections.ts):
   - `modelX` / `modelY` place the model on screen by shifting the view with
-    a view offset (a lens shift), so the perspective doesn't change;
+    a view offset (a lens shift), and `modelScale` sizes it with the
+    camera's zoom, so the perspective doesn't change;
   - `turn` (from TamaInteraction: cursor look + drag) orbits the camera
     around the pivot the opposite way, so the model appears to turn. The
     lights and the environment map go along with the camera, so they appear
@@ -128,8 +129,10 @@
     } else worldTurn.identity();
     if (turn) turnLights(worldTurn, turn.pivot);
 
-    // Lens shift: moving the view left makes the model appear further right.
+    // Zoom, then lens shift: moving the view left makes the model appear
+    // further right. Both clear/setViewOffset update the projection matrix.
     const place = modelPlaceAt(frameAt(progress));
+    cam.zoom = place.scale;
     const { width: w, height: h } = size.current;
     const x = w >= WIDE_SCREEN ? place.x : 0;
     if (x === 0 && place.y === 0) cam.clearViewOffset();
@@ -139,6 +142,7 @@
   $effect(() => () => {
     const cam = camera.current;
     if (!(cam instanceof PerspectiveCamera)) return;
+    cam.zoom = 1;
     cam.clearViewOffset();
   });
 </script>

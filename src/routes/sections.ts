@@ -2,9 +2,11 @@
  * Scroll story: one screen-tall section per key point of the intro animation.
  * Each section names the intro frame shown while it is on screen; scrolling
  * from one section to the next plays the frames in between. The Blender
- * camera keeps the model centred, so the website places it on screen.
+ * camera keeps the model centred, so the website places and sizes it on
+ * screen.
  *
- * Edit the text here, the frames, and where the model sits for each one.
+ * Edit the text here, the frames, and where the model sits and how big it is
+ * for each one.
  */
 export type Section = {
   title: string;
@@ -24,6 +26,9 @@ export type Section = {
   /** Where the model sits vertically, as a fraction of the screen height
    *  from the middle: positive = higher. */
   modelY: number;
+  /** How big the model looks: 1 = as framed by the Blender camera, 0.8 =
+   *  80 % of that. A zoom: the perspective doesn't change. */
+  modelScale: number;
   /** Show only this node of the model (and what's inside it) around this
    *  section, ± ONLY_MARGIN frames. Lights stay on. */
   only?: string;
@@ -37,6 +42,7 @@ export const SECTIONS: Section[] = [
     frame: 1,
     modelX: 0.25,
     modelY: 0,
+    modelScale: 0.8,
   },
   {
     title: "Inside the case",
@@ -46,6 +52,7 @@ export const SECTIONS: Section[] = [
     holdUntil: 50,
     modelX: -0.25,
     modelY: 0,
+    modelScale: 0.8,
   },
   {
     title: "All together",
@@ -54,6 +61,7 @@ export const SECTIONS: Section[] = [
     frame: 70,
     modelX: 0.25,
     modelY: 0,
+    modelScale: 0.8,
   },
 ];
 
@@ -89,27 +97,31 @@ export function frameAt(progress: number) {
 
 const smoothstep = (t: number) => t * t * (3 - 2 * t);
 
-/** Where the model sits at an intro frame: eases from one section's spot
- *  (or the end of its hold) to the next section's. */
+const placeOf = (s: Section) => ({
+  x: s.modelX,
+  y: s.modelY,
+  scale: s.modelScale,
+});
+
+/** Where the model sits and how big it is at an intro frame: eases from one
+ *  section's spot and size (or the end of its hold) to the next section's. */
 export function modelPlaceAt(frame: number) {
-  let x = SECTIONS[0].modelX;
-  let y = SECTIONS[0].modelY;
   for (let i = 0; i < SECTIONS.length - 1; i++) {
     const s = SECTIONS[i];
     const next = SECTIONS[i + 1];
     const from = Math.max(s.frame, s.holdUntil ?? s.frame);
-    if (frame <= from) return { x: s.modelX, y: s.modelY };
+    if (frame <= from) return placeOf(s);
     if (frame < next.frame) {
       const t = smoothstep((frame - from) / (next.frame - from));
+      // Ease the size in log space, so growing and shrinking look even.
       return {
         x: s.modelX + (next.modelX - s.modelX) * t,
         y: s.modelY + (next.modelY - s.modelY) * t,
+        scale: s.modelScale * (next.modelScale / s.modelScale) ** t,
       };
     }
-    x = next.modelX;
-    y = next.modelY;
   }
-  return { x, y };
+  return placeOf(SECTIONS[SECTIONS.length - 1]);
 }
 
 /** Moves `current` toward `target`, frame-rate independent. */
