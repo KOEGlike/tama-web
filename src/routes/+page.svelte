@@ -7,29 +7,27 @@
   import Footer from "./Footer.svelte";
   import { SECTIONS } from "./sections";
   import { scrollState, trackScroll } from "./scroll-state.svelte";
-  import {
-    FAQ,
-    GALLERY,
-    HERO,
-    NAV,
-    STEPS,
-    SUBMIT_URL,
-  } from "./content";
+  import { FAQ, GALLERY, HERO, NAV, STEPS, SUBMIT_URL } from "./content";
   import logo from "#lib/assets/logo.svg";
 
   $effect(trackScroll);
 
-  const frameOf = (id: string) => SECTIONS.find((s) => s.id === id)!.frame;
-
-  // The open step: the last one whose frame the intro has reached, and the
-  // first (PCB) until then, so the accordion arrives with it open. Half a
-  // frame of slack, as the smoothed frame only creeps up to a stop.
-  const activeStep = $derived(
-    Math.max(
-      0,
-      STEPS.findLastIndex((s) => scrollState.frame >= frameOf(s.id) - 0.5),
-    ),
-  );
+  // How open each step is (0 … 1), following the scroll: at a step's stop
+  // it's fully open; between two stops the two share it, e.g. 40 % of the
+  // way from one to the next = 60 % / 40 %. Before the first step it is
+  // open (so the accordion arrives with PCB open), after the last, the last.
+  const stepStop = (i: number) =>
+    SECTIONS.findIndex((s) => s.id === STEPS[i].id);
+  const openness = $derived.by(() => {
+    const first = stepStop(0);
+    const at = Math.min(
+      STEPS.length - 1,
+      Math.max(0, scrollState.stop - first),
+    );
+    return STEPS.map((_, i) =>
+      Math.max(0, 1 - Math.abs(at - (stepStop(i) - first))),
+    );
+  });
 
   // The hint under Tama fades out (quickly, see its class) as soon as the
   // page scrolls, and back in at the very top.
@@ -66,7 +64,10 @@
 <!-- Hack Club flag in the top left, the top bar (a link to each main
      section) in the top right. -->
 <header>
-  <a href="https://hackclub.com" class="fixed top-4 left-4 z-30 md:top-6 md:left-6">
+  <a
+    href="https://hackclub.com"
+    class="fixed top-4 left-4 z-30 md:top-6 md:left-6"
+  >
     <img src={logo} alt="Hack Club" class="w-20 md:w-32" />
   </a>
   <nav
@@ -165,17 +166,23 @@
           class="pointer-events-auto flex h-[40vh] w-full gap-2 md:h-[min(70vh,38rem)] md:w-[min(46vw,42rem)] md:gap-3"
         >
           {#each STEPS as step, i}
-            {@const open = i === activeStep}
+            <!-- The width it gets beyond its closed width is its share of
+                 openness (neighbours' shares add up to 1). The step that is
+                 more than half open is the current one. -->
+            {@const open = openness[i]}
+            {@const current = open > 0.5}
             <li
-              class="glass flex min-w-0 overflow-hidden rounded-3xl transition-[flex-grow] duration-500 ease-out
-                {open ? 'grow' : 'grow-0'} shrink-0 basis-12 md:basis-16"
-              style:border-color={open ? "var(--color-accent)" : undefined}
-              aria-current={open ? "step" : undefined}
+              class="glass flex min-w-0 shrink-0 basis-12 overflow-hidden rounded-3xl md:basis-16"
+              style:flex-grow={open}
+              style:border-color={current ? "var(--color-accent)" : undefined}
+              aria-current={current ? "step" : undefined}
             >
               <a
                 href="#{step.id}"
                 class="flex h-full w-full flex-col"
-                aria-label={open ? undefined : `Step ${i + 1}: ${step.title}`}
+                aria-label={current
+                  ? undefined
+                  : `Step ${i + 1}: ${step.title}`}
               >
                 <!-- Fixed width, so the text is clipped, not rewrapped,
                      while the step opens and closes. -->
@@ -184,14 +191,14 @@
                     <span class="w-6 text-center text-5xl md:w-6 md:text-6xl"
                       >{i + 1}</span
                     >
-                    <span
-                      class="text-3xl transition-opacity duration-300 md:text-4xl
-                        {open ? 'opacity-100' : 'opacity-0'}">{step.title}</span
+                    <span class="text-3xl md:text-4xl" style:opacity={open}
+                      >{step.title}</span
                     >
                   </p>
+                  <!-- The body text comes in during the second half. -->
                   <p
-                    class="mt-3 text-xl text-neutral-300 transition-opacity duration-300 md:mt-4 md:text-2xl
-                      {open ? 'opacity-100 delay-200' : 'opacity-0'}"
+                    class="mt-3 text-xl text-neutral-300 md:mt-4 md:text-2xl"
+                    style:opacity={Math.max(0, 2 * open - 1)}
                   >
                     {step.body}
                   </p>
@@ -209,55 +216,64 @@
   <section
     id="gallery"
     aria-labelledby="gallery-title"
-    class="flex h-screen flex-col justify-center gap-4"
+    class="relative flex h-screen flex-col justify-center overflow-x-clip"
   >
-    <h2 id="gallery-title" class="px-6 text-5xl md:px-16 md:text-6xl">
-      Gallery
-    </h2>
-    <!-- Paused while hovered, so a card holds still to be clicked. With
+    <!-- The band and its heading, tilted by 10° together. 1.5 screens wide
+         (centred) so the tilted band still reaches both edges; the section
+         clips what sticks out. The heading sits on the band's left end, out
+         of the flow, so the band is centred on the screen, like Tama. -->
+    <div class="relative left-1/2 w-[150vw] -translate-x-1/2 -rotate-10">
+      <h2
+        id="gallery-title"
+        class="absolute bottom-full left-[calc(25vw+1.5rem)] mb-3 text-5xl md:left-[calc(25vw+4rem)] md:text-6xl"
+      >
+        Gallery
+      </h2>
+      <!-- Paused while hovered, so a card holds still to be clicked. With
          reduced motion: one still copy that scrolls sideways by hand. -->
-    <div
-      class="group pointer-events-auto flex overflow-hidden motion-reduce:overflow-x-auto"
-      style:--marquee-duration="{GALLERY.length * BAND_SECONDS_PER_CARD}s"
-    >
-      {#each { length: BAND_COPIES }, copy}
-        <ul
-          class="flex shrink-0 animate-marquee py-1 group-hover:[animation-play-state:paused] motion-reduce:animate-none
+      <div
+        class="group pointer-events-auto flex overflow-hidden motion-reduce:overflow-x-auto"
+        style:--marquee-duration="{GALLERY.length * BAND_SECONDS_PER_CARD}s"
+      >
+        {#each { length: BAND_COPIES }, copy}
+          <ul
+            class="flex shrink-0 animate-marquee py-1 group-hover:[animation-play-state:paused] motion-reduce:animate-none
             {copy > 0 ? 'motion-reduce:hidden' : ''}"
-          aria-hidden={copy > 0 ? "true" : undefined}
-        >
-          {#each GALLERY as build}
-            <!-- Padding, not a flex gap, so the copies repeat exactly. -->
-            <li class="w-60 shrink-0 pl-4 md:w-68">
-              <a
-                href={build.repo}
-                target="_blank"
-                rel="noopener noreferrer"
-                tabindex={copy > 0 ? -1 : undefined}
-                class="glass block rounded-2xl p-3 transition-colors hover:border-accent"
-              >
-                <div
-                  class="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-black/40"
+            aria-hidden={copy > 0 ? "true" : undefined}
+          >
+            {#each GALLERY as build}
+              <!-- Padding, not a flex gap, so the copies repeat exactly. -->
+              <li class="w-60 shrink-0 pl-4 md:w-68">
+                <a
+                  href={build.repo}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  tabindex={copy > 0 ? -1 : undefined}
+                  class="glass block rounded-2xl p-3 transition-colors hover:border-accent"
                 >
-                  {#if build.image}
-                    <img
-                      src={asset(build.image)}
-                      alt={build.project}
-                      class="h-full w-full object-cover"
-                    />
-                  {:else}
-                    <PixelFace class="h-3/4 text-accent" />
-                  {/if}
-                </div>
-                <h3 class="mt-3 text-2xl font-bold">{build.project}</h3>
-                <p class="text-xl text-neutral-300">
-                  {build.creator}, {build.age}, {build.country}
-                </p>
-              </a>
-            </li>
-          {/each}
-        </ul>
-      {/each}
+                  <div
+                    class="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-black/40"
+                  >
+                    {#if build.image}
+                      <img
+                        src={asset(build.image)}
+                        alt={build.project}
+                        class="h-full w-full object-cover"
+                      />
+                    {:else}
+                      <PixelFace class="h-3/4 text-accent" />
+                    {/if}
+                  </div>
+                  <h3 class="mt-3 text-2xl font-bold">{build.project}</h3>
+                  <p class="text-xl text-neutral-300">
+                    {build.creator}, {build.age}, {build.country}
+                  </p>
+                </a>
+              </li>
+            {/each}
+          </ul>
+        {/each}
+      </div>
     </div>
   </section>
 
