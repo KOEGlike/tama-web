@@ -47,7 +47,7 @@ export const SECTIONS: Section[] = [
     beside: "home-content",
     modelX: RIGHT,
     modelY: 0,
-    modelScale: 0.8,
+    modelScale: 0.9,
   },
   // Steps (the accordion on the right opens each one at its frame).
   // PCB: only the board shows, so turning it doesn't reveal the other parts.
@@ -57,7 +57,7 @@ export const SECTIONS: Section[] = [
     beside: "steps-panel",
     modelX: LEFT,
     modelY: 0,
-    modelScale: 0.8,
+    modelScale: 0.9,
     only: "PCB",
   },
   {
@@ -66,7 +66,7 @@ export const SECTIONS: Section[] = [
     beside: "steps-panel",
     modelX: LEFT,
     modelY: 0,
-    modelScale: 0.8,
+    modelScale: 0.9,
   },
   {
     id: "firmware",
@@ -74,7 +74,7 @@ export const SECTIONS: Section[] = [
     beside: "steps-panel",
     modelX: LEFT,
     modelY: 0,
-    modelScale: 0.8,
+    modelScale: 0.9,
   },
   {
     id: "funding",
@@ -82,10 +82,10 @@ export const SECTIONS: Section[] = [
     beside: "steps-panel",
     modelX: LEFT,
     modelY: 0,
-    modelScale: 0.8,
+    modelScale: 0.9,
   },
   // Gallery: the band of cards runs across Tama.
-  { id: "gallery", frame: 60, modelX: 0, modelY: 0, modelScale: 0.8 },
+  { id: "gallery", frame: 60, modelX: 0, modelY: 0, modelScale: 0.9 },
   // FAQ on the left, Tama on the right.
   {
     id: "faq",
@@ -93,7 +93,7 @@ export const SECTIONS: Section[] = [
     beside: "faq-content",
     modelX: RIGHT,
     modelY: 0,
-    modelScale: 0.8,
+    modelScale: 0.9,
   },
 ];
 
