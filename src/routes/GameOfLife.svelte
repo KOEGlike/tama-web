@@ -3,7 +3,8 @@
   blurred, seen through a fish-eye lens, with an optional grid. Sizes scale
   with the screen (see constants).
   Put it before the 3D canvas in the page; it sits behind everything and
-  ignores the mouse.
+  doesn't catch the mouse, but the cursor leaves a trail of live cells
+  (CURSOR_TRAIL).
 
   The simulation and fades run on the CPU; a WebGL shader draws the cells and
   grid through the lens, so only two bytes per cell are uploaded per frame.
@@ -42,6 +43,12 @@
   const SPEEDUP_DECAY = 3;
   /** Share of cells alive when seeding. */
   const SEED_DENSITY = 0.15;
+  /** Moving the cursor brings the cells under it to life (they then follow
+   *  the rules like any other cell). */
+  const CURSOR_TRAIL = true;
+  /** How long (ms) a trail cell takes to light up: short, so it keeps up
+   *  with the cursor. */
+  const TRAIL_FADE_MS = 120;
 
   /** Hex colours (#rrggbb): cells blend between these while fading. Each
    *  cell picks one of the two alive colours when it's born.
@@ -154,6 +161,7 @@
     // ---- Simulation state ----
     let cols = 0;
     let rows = 0;
+    let cellPx = 1; // cell size at the centre, device px (as u_cell)
     let grid = new Uint8Array(0);
     let next = new Uint8Array(0);
     let shade = new Float32Array(0); // 0 = dead colour … 1 = alive colour, eases toward grid
@@ -184,6 +192,7 @@
         : 0;
       gl!.uniform2f(uniform("u_res"), w, h);
       gl!.uniform1f(uniform("u_cell"), cell);
+      cellPx = cell;
       gl!.uniform1f(uniform("u_line"), line);
       // CSS blur is in CSS pixels; scale it with the cell so it looks the same everywhere.
       canvas.style.filter = `blur(${((cell / dpr) * BLUR_TO_CELL_RATIO).toFixed(2)}px)`;
@@ -329,6 +338,59 @@
       return changed;
     }
 
+    // ---- Cursor trail ----
+    // The cell under a point on screen (device px), through the same fish-eye
+    // as the shader, so the trail lands right under the cursor.
+    function cellAt(x: number, y: number) {
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const px = x - cx;
+      const py = y - cy;
+      const r2 = (px * px + py * py) / (cx * cx + cy * cy);
+      const lens = Math.max(0.05, 1 + FISHEYE_STRENGTH * r2);
+      const mod = (n: number, m: number) => ((n % m) + m) % m; // board wraps
+      const col = mod(Math.floor((cx + px / lens) / cellPx), cols);
+      const row = mod(Math.floor((cy + py / lens) / cellPx), rows);
+      return row * cols + col;
+    }
+
+    function bringToLife(i: number) {
+      if (grid[i]) return;
+      grid[i] = 1;
+      goal[i] = 1; // so fade() doesn't roll its usual delay and duration
+      tint[i] = pickTint();
+      wait[i] = 0;
+      rate[i] = 1 / TRAIL_FADE_MS;
+    }
+
+    // Light every cell between the last pointer position and this one, so a
+    // fast swipe leaves an unbroken line.
+    let last: [number, number] | null = null;
+    function onpointermove(e: PointerEvent) {
+      if (cols === 0) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+      const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+      const [x0, y0] = last ?? [x, y];
+      const samples = Math.max(
+        1,
+        Math.ceil(Math.hypot(x - x0, y - y0) / (cellPx / 2)),
+      );
+      for (let s = 1; s <= samples; s++) {
+        const t = s / samples;
+        bringToLife(cellAt(x0 + (x - x0) * t, y0 + (y - y0) * t));
+      }
+      last = [x, y];
+    }
+    // Left the window: don't draw a line to wherever it comes back in.
+    function onpointerout(e: PointerEvent) {
+      if (!e.relatedTarget) last = null;
+    }
+    if (CURSOR_TRAIL && !reducedMotion) {
+      window.addEventListener("pointermove", onpointermove);
+      document.addEventListener("pointerout", onpointerout);
+    }
+
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
     resize();
@@ -375,6 +437,8 @@
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      window.removeEventListener("pointermove", onpointermove);
+      document.removeEventListener("pointerout", onpointerout);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
   });
