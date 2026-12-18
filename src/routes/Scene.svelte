@@ -21,13 +21,15 @@
   let tama = $state<ReturnType<typeof Tama>>();
   let tamaRef = $state<import("three").Group>();
 
-  let face = $state<"happy" | "neutral" | "sad" | "sleep">("happy");
+  let face = $state<"happy" | "neutral" | "sad" | "sleep" | "dollar">("happy");
   let buttons = $state<[number, number, number]>([0, 0, 0]);
   let lights = $state(true);
 
   // Debug keys: hold 1 / 2 / 3 to press SW1 / SW2 / SW3, F cycles the face,
   // P toggles the lights exported from Blender.
-  const FACES = ["happy", "neutral", "sad", "sleep"] as const;
+  const FACES = ["happy", "neutral", "sad", "sleep", "dollar"] as const;
+  // Faces a switch press can pick (not the dollar).
+  const BUTTON_FACES = FACES.filter((f) => f !== "dollar");
   function onkeydown(e: KeyboardEvent) {
     if (e.repeat) return;
     if (["1", "2", "3"].includes(e.key)) buttons[Number(e.key) - 1] = 1;
@@ -47,11 +49,12 @@
   // Cursor look + drag (TamaInteraction writes it, ScrollCamera applies it).
   const turn: Turn = { rotation: new Quaternion(), pivot: new Vector3() };
 
-  // Clicking a switch presses it, and on release shows a random other face.
+  // Clicking a switch presses it, and on release shows a random other face
+  // from BUTTON_FACES.
   function onpress(i: number, down: boolean) {
     buttons[i] = down ? 1 : 0;
     if (down) return;
-    const others = FACES.filter((f) => f !== face);
+    const others = BUTTON_FACES.filter((f) => f !== face);
     face = others[Math.floor(Math.random() * others.length)];
   }
 

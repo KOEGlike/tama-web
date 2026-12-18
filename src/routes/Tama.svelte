@@ -37,7 +37,7 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
 
   ref = new Group();
 
-  type ActionName = "intro" | "happy" | "neutral" | "sad" | "sleep";
+  type ActionName = "intro" | "dollar" | "happy" | "neutral" | "sad" | "sleep";
   type GLTFResult = {
     nodes: {
       BottomCase: THREE.Mesh;
@@ -87,6 +87,7 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
       ["OLED-TH_L278-W272-P254_C9900033791_6"]: THREE.Mesh;
       ["OLED-TH_L278-W272-P254_C9900033791_7"]: THREE.Mesh;
       ["OLED-TH_L278-W272-P254_C9900033791_8"]: THREE.Mesh;
+      Face_dollar: THREE.Mesh;
       Face_happy: THREE.Mesh;
       Face_neutral: THREE.Mesh;
       Face_sad: THREE.Mesh;
@@ -203,7 +204,7 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
   );
 
   // ---- Hand-written: face + button props (re-add after regenerating) ----
-  type Face = "happy" | "neutral" | "sad" | "sleep";
+  type Face = "happy" | "neutral" | "sad" | "sleep" | "dollar";
 
   // Face: play the chosen face's clip. Stopping the previous clip first lets
   // three.js restore the faces it hid/showed, so no two faces overlap.
@@ -711,6 +712,14 @@ Command: npx @threlte/gltf@3.1.0 3D/tama.glb -tks -p 6
               rotation={[-Math.PI / 2, 0, 0]}
               scale={[0.013, 0.013, 0.01]}
             >
+              <T.Mesh
+                name="Face_dollar"
+                castShadow
+                receiveShadow
+                geometry={gltf.nodes.Face_dollar.geometry}
+                material={gltf.materials.TamaFaceOLED}
+                scale={0}
+              />
               <T.Mesh
                 name="Face_happy"
                 castShadow

@@ -214,7 +214,7 @@ def merge_loose_actions(name):
     ("TamaAction", "PCBAction", ...), which export as separate clips. Pushing
     them onto NLA tracks with the same name makes the exporter merge them into
     one clip called `name`. IDs that already use NLA tracks (the face moods:
-    happy/neutral/sad/sleep) are left alone.
+    happy/neutral/sad/sleep/dollar) are left alone.
     """
     owners = [o for o in bpy.data.objects]
     owners += [o.data.shape_keys for o in bpy.data.objects

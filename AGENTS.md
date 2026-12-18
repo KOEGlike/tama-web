@@ -9,7 +9,7 @@ SvelteKit + Threlte site showing a 3D model of the Tamagotchi (case, PCB, OLED, 
 - `src/routes/ScrollAnimation.svelte`: the page's scroll position drives the `intro` clip: each section shows its `frame` (time = frame / `FPS`), scrolling between two sections plays the frames in between
 - `src/routes/sections.ts`: the scroll story. One screen-tall section per key point of the intro, each with its text, which side the text sits on, the intro `frame` it shows (Blender frame number), an optional `holdUntil` frame, and where the model sits on screen: `modelX` (fraction of the screen width from the middle, positive = right; ignored below the `md` width, where the text goes below) and `modelY` (fraction of the height, positive = up). The model keeps a section's spot until `holdUntil`, then eases to the next section's spot by the next section's frame. Also holds `FPS` (must match Blender's frame rate) and the shared scroll smoothing.
 - `src/routes/ScrollCamera.svelte`: renders from the **camera placed in Blender** (the `Camera` node in the `.glb`, `CAMERA_NODE`): every frame it copies that camera's position, rotation, fov and near/far to the rendering camera, so reframe the page by moving the camera in Blender and re-exporting. The Blender camera keeps the model centred; on top of that, `modelX` / `modelY` place it on screen with `setViewOffset` (the perspective stays the same). The model is never moved.
-- `src/routes/TamaInteraction.svelte`: pointer interaction. The model turns slightly toward the cursor; hovering it shows a grab cursor and dragging spins it freely in every direction (trackball, eases back on release, `RETURN_AFTER_DRAG`); hovering a switch shows a pointer, and clicking presses it and switches to a random other face (handled by `onpress` in `Scene.svelte`). It writes a view-space `turn` quaternion + pivot (the PCB centre); `ScrollCamera` applies it by orbiting the camera, so the model and its animation are untouched. It moves the `.glb` lights and `scene.environmentRotation` along with the camera, so the lighting appears to stay put while the model turns (it remembers each light's spot at load, so a light keyframed in Blender would be overwritten). Hit testing is its own raycast, not Threlte's `interactivity`.
+- `src/routes/TamaInteraction.svelte`: pointer interaction. The model turns slightly toward the cursor; hovering it shows a grab cursor and dragging spins it freely in every direction (trackball, eases back on release, `RETURN_AFTER_DRAG`); hovering a switch shows a pointer, and clicking presses it and switches to a random other face, never the dollar (`BUTTON_FACES`) (handled by `onpress` in `Scene.svelte`). It writes a view-space `turn` quaternion + pivot (the PCB centre); `ScrollCamera` applies it by orbiting the camera, so the model and its animation are untouched. It moves the `.glb` lights and `scene.environmentRotation` along with the camera, so the lighting appears to stay put while the model turns (it remembers each light's spot at load, so a light keyframed in Blender would be overwritten). Hit testing is its own raycast, not Threlte's `interactivity`.
 - `src/routes/tama-nodes.ts`: node names the hand-written code relies on (`SWITCH_NODES`, `PIVOT_NODE`, `CAMERA_NODE`).
 - `src/routes/toon.ts`: Blender's Toon BSDF (Diffuse) for three.js, with the same formula as Cycles, except that the lit/dark edge is never narrower than `MIN_FADE` (a hard edge makes flat faces flicker when the model moves a little). `applyToon` patches every material that has `userData.toon` (`size`, `smooth`), which `export_glb.py` writes from the Toon node, so change the toon look in Blender and re-export. Only direct lights are toon-shaded; the environment map still lights it softly.
 - `src/routes/AnimationDebug.svelte`: Space plays / pauses a clip (debug only, currently unused because scrolling controls `intro`)
@@ -41,7 +41,7 @@ What the script does (it never saves the `.blend`):
 | You want | Do this in Blender |
 |---|---|
 | Part of the `intro` clip | Keyframe the object or shape key normally; leave it as the active action. |
-| A **new, separately playable clip** (e.g. `open`) | Push each involved object's action down to an NLA track and give every track the **same name** (`open`). Tracks with the same name are merged into one glTF clip with that name. The face moods (`happy`, `neutral`, `sad`, `sleep`) work this way. |
+| A **new, separately playable clip** (e.g. `open`) | Push each involved object's action down to an NLA track and give every track the **same name** (`open`). Tracks with the same name are merged into one glTF clip with that name. The face moods (`happy`, `neutral`, `sad`, `sleep`, `dollar`) work this way: add a new face to `FACES` in `3D/tama_faces.py` and run it in `tama.blend` (it only adds the missing faces). |
 | Rename the merged clip | Change `MERGED_ANIMATION` at the top of `3D/export_glb.py`. |
 
 Notes:
@@ -61,7 +61,7 @@ for a in j.get('animations', []):
 EOF
 ```
 
-Expected: all 41 materials have data, 6 morph primitives (3 switches × 2), and the clips `intro`, `happy`, `neutral`, `sad`, `sleep` plus any new ones.
+Expected: all 41 materials have data, 6 morph primitives (3 switches × 2), and the clips `intro`, `dollar`, `happy`, `neutral`, `sad`, `sleep` plus any new ones.
 
 ## 2. Regenerating `Tama.svelte`
 
@@ -88,7 +88,7 @@ Current API:
 ```
 
 - `lights` (default `true`): shows or hides the lights exported from Blender (`Light` point light, `Sun` directional), using `visible={lights}`.
-- `face`: `"happy" | "neutral" | "sad" | "sleep"`. Plays that face's clip and stops the previous one. Stopping first matters: the `neutral` clip doesn't key `Face_sad`, and stopping lets three.js restore the old face's scale.
+- `face`: `"happy" | "neutral" | "sad" | "sleep" | "dollar"`. Plays that face's clip and stops the previous one. Stopping first matters: the `neutral` clip doesn't key `Face_sad`, and stopping lets three.js restore the old face's scale.
 - `buttons`: `[SW1, SW2, SW3]`, each from 0 (up) to 1 (pressed). It drives the shape key `Key 1` on both meshes of each switch. Switch node names live in `src/routes/tama-nodes.ts` (SW1 `SW-TH_4P-L45-W45-P300-LS4001`, SW2 `…-LS48`, SW3 `…-LS4002`). These change if the meshes are renamed in Blender.
 - `tama.actions` and `tama.mixer` are exported (`bind:this`) for playing clips from outside, e.g. `ScrollAnimation.svelte`.
 

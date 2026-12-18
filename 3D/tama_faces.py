@@ -5,7 +5,7 @@ Builds the firmware's 16x16 face sprites as real meshes, so they export to glTF.
 Each mood is one action (= one glTF animation) that shows its face and hides the
 others by scaling them to 0:
 
-    happy   neutral   sad   sleep
+    happy   neutral   sad   sleep   dollar
 
 How to use:
   1. Open tama.blend -> Scripting workspace -> open this file -> Run Script (Alt+P).
@@ -20,7 +20,9 @@ How to use:
      animations, which you play with three.js / Threlte's AnimationMixer.
      The face picked in the Tama panel is the one shown when no animation plays.
 
-Running the script again rebuilds everything (it only deletes what it created).
+Running the script again when "TamaFace" already exists only ADDS the faces in
+FACES that are missing (keeping the empty's placement and everything else).
+To rebuild from scratch, delete the "TamaFace" empty first.
 """
 
 import bpy
@@ -108,6 +110,24 @@ FACES = {
         (0b00000000, 0b00000000),
         (0b00000000, 0b00000000),
     ],
+    "dollar": [
+        (0b00000000, 0b00000000),
+        (0b00000001, 0b10000000),
+        (0b00000111, 0b11100000),
+        (0b00001101, 0b10110000),
+        (0b00001101, 0b10000000),
+        (0b00001101, 0b10000000),
+        (0b00000111, 0b11100000),
+        (0b00000001, 0b10110000),
+        (0b00000001, 0b10110000),
+        (0b00001101, 0b10110000),
+        (0b00000111, 0b11100000),
+        (0b00000001, 0b10000000),
+        (0b00000000, 0b00000000),
+        (0b00000000, 0b00000000),
+        (0b00000000, 0b00000000),
+        (0b00000000, 0b00000000),
+    ],
 }
 
 
@@ -182,6 +202,75 @@ def cleanup():
         bpy.data.materials.remove(gp_mat)
 
 
+def key_face(action, obj, value):
+    """Give `obj` a slot in the mood `action` that keys its scale to `value`,
+    and an NLA track named after the mood that plays it."""
+    strip = action.layers[0].strips[0]
+    slot = action.slots.new(id_type="OBJECT", name=obj.name)
+    bag = strip.channelbag(slot, ensure=True)
+    for axis in range(3):
+        fc = bag.fcurves.new("scale", index=axis)
+        for frame in (1, 2):
+            key = fc.keyframe_points.insert(frame, value)
+            key.interpolation = "CONSTANT"
+
+    anim = obj.animation_data or obj.animation_data_create()
+    track = anim.nla_tracks.new()
+    track.name = action.name
+    nla_strip = track.strips.new(action.name, 1, action)
+    nla_strip.action_slot = slot
+
+
+def add_missing():
+    """Add the moods in FACES that the existing TamaFace doesn't have yet,
+    without touching the rest (the empty's placement, its intro keys, ...)."""
+    root = bpy.data.objects[ROOT_NAME]
+    old_objs = {o.name[len("Face_"):]: o for o in root.children if o.name.startswith("Face_")}
+    new_moods = [m for m in FACES if m not in old_objs]
+    if not new_moods:
+        print("No new faces to add")
+        return
+    mat = bpy.data.materials.get("TamaFaceOLED") or make_material()
+    sibling = next(iter(old_objs.values()))
+
+    new_objs = {}
+    for mood in new_moods:
+        mesh = face_mesh(f"Face_{mood}", FACES[mood])
+        mesh.materials.append(mat)
+        obj = bpy.data.objects.new(f"Face_{mood}", mesh)
+        obj.parent = root
+        obj.matrix_parent_inverse = sibling.matrix_parent_inverse.copy()
+        obj.scale = (0.0, 0.0, 0.0)
+        for coll in sibling.users_collection:
+            coll.objects.link(obj)
+        new_objs[mood] = obj
+
+    # Hide the new faces in the existing moods.
+    for mood in old_objs:
+        action = bpy.data.actions[mood]
+        for obj in new_objs.values():
+            key_face(action, obj, 0.0)
+
+    # One new action per new mood, for every face.
+    all_objs = {**old_objs, **new_objs}
+    for mood in new_moods:
+        action = bpy.data.actions.new(mood)
+        action[MARK] = True
+        action.use_fake_user = True
+        action.layers.new("Layer").strips.new(type="KEYFRAME")
+        for face_mood, obj in all_objs.items():
+            key_face(action, obj, 1.0 if face_mood == mood else 0.0)
+
+    # Keep the preview (the active action) the same for the new faces.
+    preview = sibling.animation_data.action if sibling.animation_data else None
+    if preview is not None:
+        for obj in new_objs.values():
+            obj.animation_data.action = preview
+            obj.animation_data.action_slot = next(
+                s for s in preview.slots if s.name_display == obj.name)
+    print("Added faces: " + ", ".join(new_moods))
+
+
 def build():
     cleanup()
     scene = bpy.context.scene
@@ -213,24 +302,10 @@ def build():
         action = bpy.data.actions.new(mood)
         action[MARK] = True
         action.use_fake_user = True
-        layer = action.layers.new("Layer")
-        strip = layer.strips.new(type="KEYFRAME")
+        action.layers.new("Layer").strips.new(type="KEYFRAME")
 
         for face_mood, obj in face_objs.items():
-            slot = action.slots.new(id_type="OBJECT", name=obj.name)
-            bag = strip.channelbag(slot, ensure=True)
-            value = 1.0 if face_mood == mood else 0.0
-            for axis in range(3):
-                fc = bag.fcurves.new("scale", index=axis)
-                for frame in (1, 2):
-                    key = fc.keyframe_points.insert(frame, value)
-                    key.interpolation = "CONSTANT"
-
-            anim = obj.animation_data or obj.animation_data_create()
-            track = anim.nla_tracks.new()
-            track.name = mood
-            nla_strip = track.strips.new(mood, 1, action)
-            nla_strip.action_slot = slot
+            key_face(action, obj, 1.0 if face_mood == mood else 0.0)
 
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
@@ -282,7 +357,10 @@ def register():
 
 register()  # also runs on file load if the text block's "Register" option is on
 
-if __name__ == "__main__":  # Run Script: (re)build the faces
-    build()
-    bpy.context.scene.tama_face = "happy"
-    apply_preview("happy")
+if __name__ == "__main__":  # Run Script: build the faces, or add the missing ones
+    if bpy.data.objects.get(ROOT_NAME) is None:
+        build()
+        bpy.context.scene.tama_face = "happy"
+        apply_preview("happy")
+    else:
+        add_missing()
