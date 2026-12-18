@@ -4,9 +4,17 @@
   import Scene from "./Scene.svelte";
   import GameOfLife from "./GameOfLife.svelte";
   import PixelFace from "./PixelFace.svelte";
+  import Footer from "./Footer.svelte";
   import { SECTIONS } from "./sections";
   import { scrollState, trackScroll } from "./scroll-state.svelte";
-  import { FAQ, GALLERY, HERO, NAV, SOURCE_URL, STEPS } from "./content";
+  import {
+    FAQ,
+    GALLERY,
+    HERO,
+    NAV,
+    STEPS,
+    SUBMIT_URL,
+  } from "./content";
   import logo from "#lib/assets/logo.svg";
 
   $effect(trackScroll);
@@ -23,6 +31,11 @@
     ),
   );
 
+  // The hint under Tama fades out (quickly, see its class) as soon as the
+  // page scrolls, and back in at the very top.
+  let scrollY = $state(0);
+  const showHint = $derived(scrollY < 4);
+
   // The top-bar link for the stop the page is closest to.
   const activeNav = $derived.by(() => {
     const i = Math.min(SECTIONS.length - 1, Math.round(scrollState.stop));
@@ -37,6 +50,8 @@
   /** Seconds per card, i.e. how slowly the band slides. */
   const BAND_SECONDS_PER_CARD = 7;
 </script>
+
+<svelte:window bind:scrollY />
 
 <!-- Background first, so the (transparent) 3D canvas draws on top of it. -->
 <GameOfLife />
@@ -88,16 +103,49 @@
     class="flex h-screen snap-start snap-always items-end px-6 pb-16 md:items-center md:px-16 md:pb-0"
   >
     <div id="home-content" class="pointer-events-auto">
-      <h1 class="text-7xl leading-none md:text-9xl">{HERO.title}</h1>
+      <h1 class="leading-none">
+        {#each HERO.title as line}
+          <span class="block text-7xl md:text-9xl">{line}</span>
+        {/each}
+        <span class="mt-2 block text-4xl text-accent md:text-6xl">
+          {HERO.titleAccent}
+        </span>
+      </h1>
       <p class="mt-4 max-w-md text-2xl text-neutral-300 md:text-3xl">
         {HERO.body}
       </p>
-      <a
-        href="#pcb"
-        class="glass mt-8 inline-block rounded-full px-6 py-2 text-2xl transition-colors hover:border-accent hover:text-accent"
+      <div class="mt-8 flex flex-wrap gap-4">
+        <a
+          href="#pcb"
+          class="glass inline-block rounded-full px-6 py-2 text-2xl transition-colors hover:border-accent hover:text-accent"
+        >
+          {HERO.cta}
+        </a>
+        <!-- Filled with the accent: the page's main action. -->
+        <a
+          href={SUBMIT_URL || undefined}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-disabled={SUBMIT_URL ? undefined : "true"}
+          class="inline-block rounded-full border-2 border-accent bg-accent px-6 py-2 text-2xl text-white transition-colors hover:border-white"
+        >
+          {HERO.submit}
+        </a>
+      </div>
+    </div>
+    <!-- Hint under Tama. The column spans from the text to the screen's
+         edge, so its middle is where Tama is centred (sections.ts
+         `beside`). Tama's size follows the screen height, so it ends at
+         about 50% + 31vh. Fades out as the page starts scrolling. Not on
+         narrow screens: no room above the text. -->
+    <div class="relative hidden flex-1 self-stretch md:-mr-16 md:block">
+      <p
+        class="absolute top-[calc(50%+35vh)] left-1/2 -translate-x-1/2 text-xl whitespace-nowrap text-neutral-500 transition-opacity duration-200
+          {showHint ? 'opacity-100' : 'opacity-0'}"
+        aria-hidden={showHint ? undefined : "true"}
       >
-        {HERO.cta}
-      </a>
+        {HERO.hint}
+      </p>
     </div>
   </section>
 
@@ -245,17 +293,7 @@
     </div>
   </section>
 
-  <footer class="pointer-events-auto snap-end px-4 pb-4 md:px-6 md:pb-6">
-    <div
-      class="glass flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 rounded-2xl px-6 py-4 text-xl md:text-2xl"
-    >
-      <p>Tama, a Tamagotchi you build yourself.</p>
-      <ul class="flex gap-6">
-        <li><a href="https://hackclub.com" class="hover:text-accent">Hack Club</a></li>
-        <li><a href={SOURCE_URL} class="hover:text-accent">Source code</a></li>
-      </ul>
-    </div>
-  </footer>
+  <Footer />
 </main>
 
 <style>

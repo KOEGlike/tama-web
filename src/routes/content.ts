@@ -7,10 +7,21 @@ import type { asset } from "$app/paths";
  */
 
 export const HERO = {
-  title: "Meet Tama",
-  body: "Build your own Tamagotchi: design the board, print the case and write the firmware that brings it to life.",
+  /** Lines of the heading, in white ... */
+  title: ["DESIGN A", "TAMAGOTCHI"],
+  /** ... and one more in the accent colour, smaller. */
+  titleAccent: "GET FUNDING TO BUILD IT",
+  body: "Design the circuit board, case and firmware. Bring your own Tama to life!",
   cta: "See how to build one",
+  submit: "Submit",
+  /** Faint hint under Tama (wide screens only). */
+  hint: "Drag to rotate, click buttons",
 };
+
+/** The Google Form the landing page's Submit button opens (new tab).
+ *  For now a stand-in until the form exists. Empty: the button shows but
+ *  does nothing. */
+export const SUBMIT_URL = "https://koeg.dev";
 
 export type Step = { id: string; title: string; body: string };
 
