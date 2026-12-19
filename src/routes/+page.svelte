@@ -1,15 +1,15 @@
 <script lang="ts">
   import { Canvas } from "@threlte/core";
-  import { asset } from "$app/paths";
+  import { asset, resolve } from "$app/paths";
   import Scene from "./Scene.svelte";
   import GameOfLife from "./GameOfLife.svelte";
   import PixelFace from "./PixelFace.svelte";
   import Footer from "./Footer.svelte";
+  import TopBar from "./TopBar.svelte";
   import { SECTIONS } from "./sections";
   import { scrollState, trackScroll } from "./scroll-state.svelte";
   import { softSnap } from "./soft-snap";
   import { FAQ, GALLERY, HERO, NAV, STEPS, SUBMIT_URL } from "./content";
-  import logo from "#lib/assets/logo.svg";
 
   $effect(trackScroll);
   // The landing and the steps snap gently (soft-snap.ts); the rest of the
@@ -63,37 +63,18 @@
   </Canvas>
 </div>
 
-<!-- Hack Club flag in the top left, the top bar (a link to each main
-     section) in the top right. -->
-<header>
-  <a
-    href="https://hackclub.com"
-    class="fixed top-4 left-4 z-30 md:top-6 md:left-6"
-  >
-    <img src={logo} alt="Hack Club" class="w-20 md:w-32" />
-  </a>
-  <nav
-    aria-label="Sections"
-    class="glass fixed top-4 right-4 z-30 rounded-full px-4 md:top-6 md:right-6 md:px-5"
-  >
-    <ul class="flex gap-3 text-xl md:gap-5 md:text-2xl">
-      {#each NAV as item, i}
-        <li>
-          <a
-            href="#{item.stops[0]}"
-            class="block py-1 transition-colors hover:text-accent {activeNav ===
-            i
-              ? 'text-accent'
-              : 'text-white'}"
-            aria-current={activeNav === i ? "location" : undefined}
-          >
-            {item.label}
-          </a>
-        </li>
-      {/each}
-    </ul>
-  </nav>
-</header>
+<!-- Hack Club flag in the top left, the top bar in the top right: a link
+     to each main section, and the docs in a bubble of their own. -->
+<TopBar
+  groups={[
+    NAV.map((item, i) => ({
+      label: item.label,
+      href: `#${item.stops[0]}`,
+      current: activeNav === i,
+    })),
+    [{ label: "Docs", href: resolve("docs") }],
+  ]}
+/>
 
 <!-- The scroll story: an element per stop in sections.ts (matching `id`).
      The scene and background stay fixed; scrolling from stop to stop plays
@@ -172,7 +153,7 @@
       class="fixed inset-x-4 bottom-6 grid md:top-1/2 md:right-[8vw] md:bottom-auto md:left-auto md:w-[min(29vw,26rem)] md:-translate-y-1/2"
     >
       {#each STEPS as step, i}
-        {@const { opacity, slide } = card(i)}
+        {const { opacity, slide } = $derived(card(i))}
         <li
           id="{step.id}-card"
           class="glass col-start-1 row-start-1 rounded-3xl p-4 md:px-7 md:py-6

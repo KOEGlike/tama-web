@@ -35,6 +35,8 @@
 		"@threlte/extras": "^9.23.1",
 		"@threlte/gltf": "^3.1.0",
 		"@types/three": "^0.187.0",
+		"highlight.js": "^11.13.0",
+		"marked": "^18.4.2",
 		"three": "^0.187.0"
 	},
 	"allowScripts": {
