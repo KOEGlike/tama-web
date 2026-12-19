@@ -44,6 +44,7 @@
     smoothTowards,
   } from "./sections";
   import { CAMERA_NODE } from "./tama-nodes";
+  import { modelReady } from "./loading.svelte";
   import type { Turn } from "./TamaInteraction.svelte";
 
   let {
@@ -246,8 +247,10 @@
     const wide = w >= WIDE_SCREEN;
     const zoomOf = (scale: number) => (wide ? scale : scale * NARROW_SCALE);
     const intro = actions && get(actions).intro;
-    if (!silhouettes.length && model && intro && mixer)
+    if (!silhouettes.length && model && intro && mixer) {
       measureStops(model, intro, cam.fov);
+      modelReady(); // the loading screen can go
+    }
     // A view unit is half the screen height: as a fraction of the width,
     // scaled by the stop's zoom.
     const shiftX = silhouettes.map(

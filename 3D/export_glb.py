@@ -23,6 +23,9 @@ import numpy as np
 OUT = os.path.join(os.path.dirname(bpy.data.filepath), "..", "static", "tama.glb")
 PCB_TEX_SCALE = 0.5  # PCB texture resolution relative to the source layer images
 MERGED_ANIMATION = "intro"  # clip name for all keyframed objects (see merge_loose_actions)
+# The scene the page shows. The .blend has others (e.g. "Loading"), and it opens
+# on whichever was active when saved: only this one is exported.
+EXPORT_SCENE = "Scene"
 
 
 # --- Helpers ---------------------------------------------------------------
@@ -216,8 +219,9 @@ def merge_loose_actions(name):
     one clip called `name`. IDs that already use NLA tracks (the face moods:
     happy/neutral/sad/sleep/dollar) are left alone.
     """
-    owners = [o for o in bpy.data.objects]
-    owners += [o.data.shape_keys for o in bpy.data.objects
+    objects = bpy.data.scenes[EXPORT_SCENE].objects
+    owners = list(objects)
+    owners += [o.data.shape_keys for o in objects
                if o.type == "MESH" and o.data.shape_keys]
     merged = []
     for owner in owners:
@@ -242,24 +246,27 @@ for m in bpy.data.materials:
 
 merge_loose_actions(MERGED_ANIMATION)
 
-bpy.ops.export_scene.gltf(
-    filepath=os.path.abspath(OUT),
-    export_format="GLB",
-    export_draco_mesh_compression_enable=True,
-    # Apply the subsurf/displace modifiers (solder joints, switches). This also
-    # gives every object its own mesh, which keeps the node names three.js
-    # generates (and Tama.svelte relies on) the same.
-    export_apply=True,
-    export_image_format="WEBP",
-    export_animations=True,
-    export_merge_animation="NLA_TRACK",  # one clip per NLA track name (see merge_loose_actions)
-    # Point / spot / sun lights only: glTF has no area lights (those are skipped).
-    # "COMPAT" = unitless strengths that look right in three.js without exposure
-    # control; the default physical units (cd / lux) blow the model out to white.
-    export_lights=True,
-    export_import_convert_lighting_mode="COMPAT",
-    # The scene camera: the page renders from its spot, with its lens.
-    export_cameras=True,
-    export_extras=True,  # custom properties: the toon settings (see convert)
-)
+scene = bpy.data.scenes[EXPORT_SCENE]
+with bpy.context.temp_override(scene=scene, view_layer=scene.view_layers[0]):
+    bpy.ops.export_scene.gltf(
+        use_active_scene=True,  # just EXPORT_SCENE (made active above)
+        filepath=os.path.abspath(OUT),
+        export_format="GLB",
+        export_draco_mesh_compression_enable=True,
+        # Apply the subsurf/displace modifiers (solder joints, switches). This also
+        # gives every object its own mesh, which keeps the node names three.js
+        # generates (and Tama.svelte relies on) the same.
+        export_apply=True,
+        export_image_format="WEBP",
+        export_animations=True,
+        export_merge_animation="NLA_TRACK",  # one clip per NLA track name (see merge_loose_actions)
+        # Point / spot / sun lights only: glTF has no area lights (those are skipped).
+        # "COMPAT" = unitless strengths that look right in three.js without exposure
+        # control; the default physical units (cd / lux) blow the model out to white.
+        export_lights=True,
+        export_import_convert_lighting_mode="COMPAT",
+        # The scene camera: the page renders from its spot, with its lens.
+        export_cameras=True,
+        export_extras=True,  # custom properties: the toon settings (see convert)
+    )
 print(f"[tama] exported {os.path.abspath(OUT)}")

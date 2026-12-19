@@ -6,10 +6,15 @@
   import PixelFace from "./PixelFace.svelte";
   import Footer from "./Footer.svelte";
   import TopBar from "./TopBar.svelte";
+  import LoadingScreen from "./LoadingScreen.svelte";
+  import { loading } from "./loading.svelte";
   import { SECTIONS } from "./sections";
   import { scrollState, trackScroll } from "./scroll-state.svelte";
   import { softSnap } from "./soft-snap";
   import { FAQ, GALLERY, HERO, NAV, STEPS, SUBMIT_URL } from "./content";
+
+  // Coming back from the docs, the model loads (and is placed) again.
+  loading.done = false;
 
   $effect(trackScroll);
   // The landing and the steps snap gently (soft-snap.ts); the rest of the
@@ -55,6 +60,15 @@
 
 <!-- Background first, so the (transparent) 3D canvas draws on top of it. -->
 <GameOfLife />
+
+<!-- Until the 3D model has loaded: the loading screen over the background,
+     and the rest of the page hidden; then it fades in. -->
+<LoadingScreen />
+<div
+  class="transition-opacity duration-700 {loading.done
+    ? 'opacity-100'
+    : 'opacity-0'}"
+>
 
 <!-- Threlte's canvas fills its parent: pin the parent to the whole window. -->
 <div class="fixed inset-0">
@@ -301,3 +315,4 @@
 
   <Footer />
 </main>
+</div>
