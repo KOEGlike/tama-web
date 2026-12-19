@@ -150,7 +150,7 @@
       ></div>
     {/each}
     <ol
-      class="fixed inset-x-4 bottom-6 grid md:top-1/2 md:right-[8vw] md:bottom-auto md:left-auto md:w-[min(29vw,26rem)] md:-translate-y-1/2"
+      class="fixed inset-x-4 bottom-12 grid md:top-1/2 md:right-[8vw] md:bottom-auto md:left-auto md:w-[min(29vw,26rem)] md:-translate-y-1/2"
     >
       {#each STEPS as step, i}
         {const { opacity, slide } = $derived(card(i))}

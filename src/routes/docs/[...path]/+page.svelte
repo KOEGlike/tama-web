@@ -101,6 +101,9 @@
 
 <style>
   .docs {
+    /* Long words (URLs, identifiers) wrap instead of widening the page on
+       narrow screens. */
+    overflow-wrap: break-word;
     --tw-prose-body: var(--color-neutral-200);
     --tw-prose-links: var(--color-accent);
     --tw-prose-quote-borders: var(--color-accent);
@@ -121,6 +124,8 @@
     background: rgb(255 255 255 / 0.12);
     padding: 0.1em 0.35em;
     font-weight: 400;
+    /* e.g. SSD1306_SWITCHCAPVCC: break anywhere rather than overflow. */
+    overflow-wrap: anywhere;
   }
   .docs :global(:not(pre) > code)::before,
   .docs :global(:not(pre) > code)::after {
