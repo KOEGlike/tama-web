@@ -16,22 +16,20 @@
   // page scrolls freely.
   $effect(() => softSnap(["home", ...STEPS.map((s) => s.id)]));
 
-  // How open each step is (0 … 1), following the scroll: at a step's stop
-  // it's fully open; between two stops the two share it, e.g. 40 % of the
-  // way from one to the next = 60 % / 40 %. Before the first step it is
-  // open (so the accordion arrives with PCB open), after the last, the last.
-  const stepStop = (i: number) =>
-    SECTIONS.findIndex((s) => s.id === STEPS[i].id);
-  const openness = $derived.by(() => {
-    const first = stepStop(0);
-    const at = Math.min(
-      STEPS.length - 1,
-      Math.max(0, scrollState.stop - first),
-    );
-    return STEPS.map((_, i) =>
-      Math.max(0, 1 - Math.abs(at - (stepStop(i) - first))),
-    );
-  });
+  // The step cards stay in one spot on the screen. Each is shown at its
+  // stop and, scrolling away from it, slides out (up when scrolling down)
+  // while fading out, gone halfway to the next stop, where the next card
+  // starts coming in the same way. Both ease in and out (smoothstep), and
+  // follow the smoothed scroll position, like the 3D animation.
+  /** How far a card slides while it fades (vh). */
+  const CARD_SLIDE = 12;
+  const stopOf = (id: string) => SECTIONS.findIndex((s) => s.id === id);
+  function card(i: number) {
+    const d = scrollState.stop - stopOf(STEPS[i].id); // > 0: past its stop
+    const t = Math.min(1, 2 * Math.abs(d));
+    const eased = t * t * (3 - 2 * t);
+    return { opacity: 1 - eased, slide: -Math.sign(d) * eased * CARD_SLIDE };
+  }
 
   // The hint under Tama fades out (quickly, see its class) as soon as the
   // page scrolls, and back in at the very top.
@@ -154,83 +152,46 @@
     </div>
   </section>
 
-  <!-- Steps: a stop per step; the accordion stays on screen through all of
-       them and opens the step whose frame the intro has reached. No CSS
-       snap points: they snap more gently from a script (soft-snap.ts).
-       A stop's height is the scroll from it to the next one: the steps are
-       shorter than a screen, except the last, which keeps the (sticky)
-       accordion pinned until its stop. -->
-  <section id="steps" aria-labelledby="steps-title" class="relative">
+  <!-- Steps: a stop per step (empty, they make the page scrollable) and a
+       card per step. The cards stay in one spot (the middle right of the
+       screen, the bottom on narrow screens) and fade and slide in and out
+       around their stops (`card()`). They share one grid cell, so all are
+       as tall as the longest text needs. No CSS snap points: the stops
+       snap gently from a script (soft-snap.ts). A stop's height is the
+       scroll from it to the next one; the last is a full screen, so its
+       card is gone before the gallery band comes in. -->
+  <section id="steps" aria-labelledby="steps-title">
+    <h2 id="steps-title" class="sr-only">How to build one</h2>
     {#each STEPS as step, i}
       <div
         id={step.id}
         class={i === STEPS.length - 1 ? "h-screen" : "h-[60vh]"}
       ></div>
     {/each}
-    <div class="absolute inset-0">
-      <div
-        class="sticky top-0 flex h-screen items-end px-4 pb-6 md:items-center md:justify-end md:px-16 md:pb-0"
-      >
-        <h2 id="steps-title" class="sr-only">How to build one</h2>
-        <ol
-          id="steps-panel"
-          class="pointer-events-auto flex h-[32vh] w-full gap-2 md:h-[min(45vh,22rem)] md:w-[min(46vw,42rem)] md:gap-3"
+    <ol
+      class="fixed inset-x-4 bottom-6 grid md:top-1/2 md:right-[8vw] md:bottom-auto md:left-auto md:w-[min(29vw,26rem)] md:-translate-y-1/2"
+    >
+      {#each STEPS as step, i}
+        {@const { opacity, slide } = card(i)}
+        <li
+          id="{step.id}-card"
+          class="glass col-start-1 row-start-1 rounded-3xl p-4 md:px-7 md:py-6
+            {opacity > 0.5 ? 'pointer-events-auto' : ''}"
+          style:opacity
+          style:transform="translateY({slide}vh)"
+          style:visibility={opacity > 0 ? undefined : "hidden"}
+          style:border-color="var(--color-accent)"
         >
-          {#each STEPS as step, i}
-            <!-- The width it gets beyond its closed width is its share of
-                 openness (neighbours' shares add up to 1). The step that is
-                 more than half open is the current one. -->
-            {@const open = openness[i]}
-            {@const current = open > 0.5}
-            <li
-              class="glass flex min-w-0 shrink-0 basis-12 overflow-hidden rounded-3xl md:basis-16"
-              style:flex-grow={open}
-              style:border-color={current ? "var(--color-accent)" : undefined}
-              aria-current={current ? "step" : undefined}
-            >
-              <a
-                href="#{step.id}"
-                class="relative flex h-full w-full flex-col"
-                aria-label={current
-                  ? undefined
-                  : `Step ${i + 1}: ${step.title}`}
-              >
-                <!-- Fixed width, so the text is clipped, not rewrapped,
-                     while the step opens and closes. -->
-                <div class="w-44 px-3 pt-3 md:w-80 md:px-5 md:pt-4">
-                  <p class="flex items-baseline gap-3">
-                    <span
-                      class="w-6 shrink-0 text-center text-5xl leading-none md:text-6xl"
-                      >{i + 1}</span
-                    >
-                    <!-- Upright beside the number, fading in as the step
-                         opens ... -->
-                    <span
-                      class="text-3xl whitespace-nowrap md:text-4xl"
-                      style:opacity={open}>{step.title}</span
-                    >
-                  </p>
-                  <!-- ... and on its side under it, gone by a quarter
-                       open. -->
-                  <span
-                    class="step-title absolute text-3xl leading-none whitespace-nowrap md:text-4xl"
-                    style:opacity={Math.max(0, 1 - 4 * open)}
-                    aria-hidden="true">{step.title}</span
-                  >
-                  <!-- The body text comes in during the second half. -->
-                  <p
-                    class="mt-3 text-xl text-neutral-300 md:mt-4 md:text-2xl"
-                    style:opacity={Math.max(0, 2 * open - 1)}
-                  >
-                    {step.body}
-                  </p>
-                </div>
-              </a>
-            </li>
-          {/each}
-        </ol>
-      </div>
-    </div>
+          <h3 class="flex items-baseline gap-3 md:gap-4">
+            <span class="shrink-0 text-6xl md:text-7xl">{i + 1}</span>
+            <span class="text-4xl md:text-5xl">{step.title}</span>
+          </h3>
+          <p class="mt-3 text-2xl text-neutral-300 md:mt-4 md:text-3xl">
+            {step.body}
+          </p>
+        </li>
+      {/each}
+    </ol>
   </section>
 
   <!-- Gallery: a band of builds across the middle, over Tama. The one stop
@@ -336,25 +297,3 @@
 
   <Footer />
 </main>
-
-<style>
-  /* A closed step's title: turned a quarter to read upward, with its end
-     (top-right corner) at (--x, --y): centred in the closed step, under the
-     number. -100% is the title's own length. */
-  .step-title {
-    --x: 9px;
-    --y: 72px;
-    left: var(--x);
-    top: var(--y);
-    transform-origin: 100% 0;
-    transform: translateX(-100%) rotate(-90deg);
-  }
-  /* md: bigger number (60 px tall, from 16 px down) and title (36 px), in a
-     64 px closed step. */
-  @media (width >= 48rem) {
-    .step-title {
-      --x: 14px;
-      --y: 90px;
-    }
-  }
-</style>

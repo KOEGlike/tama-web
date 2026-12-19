@@ -25,7 +25,7 @@ export const SUBMIT_URL = "https://koeg.dev";
 
 export type Step = { id: string; title: string; body: string };
 
-/** In build order; the accordion opens each one at its stop's frame. */
+/** In build order; each one's card shows at its stop (+page.svelte). */
 export const STEPS: Step[] = [
   {
     id: "pcb",

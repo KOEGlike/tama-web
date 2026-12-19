@@ -53,12 +53,12 @@ export const SECTIONS: Section[] = [
     modelY: 0,
     modelScale: 0.9,
   },
-  // Steps (the accordion on the right opens each one at its frame).
+  // Steps: each one's card scrolls by on the right.
   // PCB: only the board shows, so turning it doesn't reveal the other parts.
   {
     id: "pcb",
     frame: 20,
-    beside: "steps-panel",
+    beside: "pcb-card",
     modelX: LEFT,
     modelY: 0,
     modelScale: 0.9,
@@ -67,7 +67,7 @@ export const SECTIONS: Section[] = [
   {
     id: "case",
     frame: 30,
-    beside: "steps-panel",
+    beside: "case-card",
     modelX: LEFT,
     modelY: 0,
     modelScale: 0.9,
@@ -75,7 +75,7 @@ export const SECTIONS: Section[] = [
   {
     id: "firmware",
     frame: 40,
-    beside: "steps-panel",
+    beside: "firmware-card",
     modelX: LEFT,
     modelY: 0,
     modelScale: 0.9,
@@ -83,7 +83,7 @@ export const SECTIONS: Section[] = [
   {
     id: "funding",
     frame: 50,
-    beside: "steps-panel",
+    beside: "funding-card",
     modelX: LEFT,
     modelY: 0,
     modelScale: 0.9,
