@@ -11,18 +11,13 @@
   import { fade } from "svelte/transition";
   import { loading } from "./loading.svelte";
 
-  /** How long each dot count shows (ms). */
-  const DOT_MS = 400;
   /** Give up waiting and show the page anyway (no WebGL, failed load). */
   const GIVE_UP_MS = 20_000;
   /** The fade out (ms); the page fades in over the same time. */
   const FADE_MS = 700;
 
-  let dots = $state(1);
-
   $effect(() => {
     if (loading.done) return;
-    const counting = setInterval(() => (dots = (dots % 3) + 1), DOT_MS);
     const giveUp = setTimeout(() => (loading.done = true), GIVE_UP_MS);
     // No scrolling (the story would move on unseen): the browser's own, and
     // soft-snap's wheel scrolling, which listens on the window.
@@ -34,7 +29,6 @@
     };
     window.addEventListener("wheel", block, { capture: true, passive: false });
     return () => {
-      clearInterval(counting);
       clearTimeout(giveUp);
       html.style.overflow = "";
       window.removeEventListener("wheel", block, { capture: true });
@@ -49,15 +43,16 @@
     role="status"
     aria-label="Loading"
   >
-    <!-- The dots that aren't showing still take their space, so the word
+    <!-- 1 → 2 → 3 dots, in CSS so they move before the page's JavaScript
+         has loaded. The hidden dots still take their space, so the word
          doesn't move. -->
     <p
       class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-5xl md:text-7xl"
       aria-hidden="true"
     >
-      Loading{#each { length: 3 }, i}<span class={{ invisible: i >= dots }}
-          >.</span
-        >{/each}
+      Loading<span>.</span><span class="dot dot-2">.</span><span
+        class="dot dot-3">.</span
+      >
     </p>
 
     <div
@@ -95,3 +90,32 @@
     </div>
   </div>
 {/if}
+
+<style>
+  /* Each dot count shows for a third of the cycle (0.4 s). */
+  .dot {
+    animation: 1.2s step-end infinite;
+  }
+  .dot-2 {
+    animation-name: dot-2;
+  }
+  .dot-3 {
+    animation-name: dot-3;
+  }
+  @keyframes dot-2 {
+    0% {
+      visibility: hidden;
+    }
+    33.333% {
+      visibility: visible;
+    }
+  }
+  @keyframes dot-3 {
+    0% {
+      visibility: hidden;
+    }
+    66.667% {
+      visibility: visible;
+    }
+  }
+</style>

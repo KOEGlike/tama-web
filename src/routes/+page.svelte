@@ -1,7 +1,5 @@
 <script lang="ts">
-  import { Canvas } from "@threlte/core";
   import { asset, resolve } from "$app/paths";
-  import Scene from "./Scene.svelte";
   import GameOfLife from "./GameOfLife.svelte";
   import PixelFace from "./PixelFace.svelte";
   import Footer from "./Footer.svelte";
@@ -70,11 +68,13 @@
     : 'opacity-0'}"
 >
 
-<!-- Threlte's canvas fills its parent: pin the parent to the whole window. -->
+<!-- Threlte's canvas fills its parent: pin the parent to the whole window.
+     Loaded separately (Stage.svelte), so the page starts before three.js
+     has downloaded; the loading screen waits for it. -->
 <div class="fixed inset-0">
-  <Canvas>
-    <Scene />
-  </Canvas>
+  {#await import("./Stage.svelte") then { default: Stage }}
+    <Stage />
+  {/await}
 </div>
 
 <!-- Hack Club flag in the top left, the top bar in the top right: a link
