@@ -31,7 +31,7 @@
     "text-white underline decoration-accent decoration-2 underline-offset-4 transition-colors hover:text-accent";
 </script>
 
-<footer class="pointer-events-auto snap-end px-4 pb-4 md:px-6 md:pb-6">
+<footer class="pointer-events-auto px-4 pb-4 md:px-6 md:pb-6">
   <div
     class="glass grid gap-10 rounded-3xl px-6 py-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:gap-16 md:px-12 md:py-10"
   >

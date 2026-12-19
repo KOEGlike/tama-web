@@ -39,3 +39,34 @@
 		scroll-behavior: smooth;
 	}
 }
+
+/* Scrollbar: a white-outlined pill on black, like the panels, turning the
+   accent colour on hover. Chrome / Safari / Edge draw it from the
+   ::-webkit-scrollbar rules (they ignore those once `scrollbar-color` is
+   set, so that is only given to the browsers without them: Firefox, which
+   can only colour it). */
+::-webkit-scrollbar {
+	width: 14px;
+	height: 14px;
+}
+::-webkit-scrollbar-track {
+	background: black;
+}
+::-webkit-scrollbar-thumb {
+	background: black;
+	border: 2px solid white;
+	border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+	border-color: var(--color-accent);
+}
+::-webkit-scrollbar-corner {
+	background: black;
+}
+@supports not selector(::-webkit-scrollbar) {
+	html {
+		scrollbar-color: white black;
+		scrollbar-width: thin;
+	}
+}

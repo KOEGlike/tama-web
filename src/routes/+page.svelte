@@ -12,8 +12,9 @@
   import logo from "#lib/assets/logo.svg";
 
   $effect(trackScroll);
-  // The steps snap gently (soft-snap.ts), not with CSS like the rest.
-  $effect(() => softSnap(STEPS.map((s) => s.id)));
+  // The landing and the steps snap gently (soft-snap.ts); the rest of the
+  // page scrolls freely.
+  $effect(() => softSnap(["home", ...STEPS.map((s) => s.id)]));
 
   // How open each step is (0 … 1), following the scroll: at a step's stop
   // it's fully open; between two stops the two share it, e.g. 40 % of the
@@ -104,7 +105,7 @@
   <!-- Landing: text on the left, Tama on the right. -->
   <section
     id="home"
-    class="flex h-screen snap-start snap-always items-end px-6 pb-16 md:items-center md:px-16 md:pb-0"
+    class="flex h-screen items-end px-6 pb-16 md:items-center md:px-16 md:pb-0"
   >
     <div id="home-content" class="pointer-events-auto">
       <h1 class="leading-none">
@@ -173,7 +174,7 @@
         <h2 id="steps-title" class="sr-only">How to build one</h2>
         <ol
           id="steps-panel"
-          class="pointer-events-auto flex h-[40vh] w-full gap-2 md:h-[min(70vh,38rem)] md:w-[min(46vw,42rem)] md:gap-3"
+          class="pointer-events-auto flex h-[32vh] w-full gap-2 md:h-[min(45vh,22rem)] md:w-[min(46vw,42rem)] md:gap-3"
         >
           {#each STEPS as step, i}
             <!-- The width it gets beyond its closed width is its share of
@@ -189,7 +190,7 @@
             >
               <a
                 href="#{step.id}"
-                class="flex h-full w-full flex-col"
+                class="relative flex h-full w-full flex-col"
                 aria-label={current
                   ? undefined
                   : `Step ${i + 1}: ${step.title}`}
@@ -198,13 +199,24 @@
                      while the step opens and closes. -->
                 <div class="w-44 px-3 pt-3 md:w-80 md:px-5 md:pt-4">
                   <p class="flex items-baseline gap-3">
-                    <span class="w-6 text-center text-5xl md:w-6 md:text-6xl"
+                    <span
+                      class="w-6 shrink-0 text-center text-5xl leading-none md:text-6xl"
                       >{i + 1}</span
                     >
-                    <span class="text-3xl md:text-4xl" style:opacity={open}
-                      >{step.title}</span
+                    <!-- Upright beside the number, fading in as the step
+                         opens ... -->
+                    <span
+                      class="text-3xl whitespace-nowrap md:text-4xl"
+                      style:opacity={open}>{step.title}</span
                     >
                   </p>
+                  <!-- ... and on its side under it, gone by a quarter
+                       open. -->
+                  <span
+                    class="step-title absolute text-3xl leading-none whitespace-nowrap md:text-4xl"
+                    style:opacity={Math.max(0, 1 - 4 * open)}
+                    aria-hidden="true">{step.title}</span
+                  >
                   <!-- The body text comes in during the second half. -->
                   <p
                     class="mt-3 text-xl text-neutral-300 md:mt-4 md:text-2xl"
@@ -294,7 +306,7 @@
   <section
     id="faq"
     aria-labelledby="faq-title"
-    class="flex min-h-screen snap-start snap-always items-end px-4 pt-24 pb-6 md:items-center md:px-16 md:pb-0"
+    class="flex min-h-screen items-end px-4 pt-24 pb-6 md:items-center md:px-16 md:pb-0"
   >
     <div
       id="faq-content"
@@ -326,12 +338,23 @@
 </main>
 
 <style>
-  /* Magnetic scrolling: the page comes to rest on a stop, i.e. on one of
-     the intro's key points (the steps snap more gently, from soft-snap.ts).
-     `snap-always` on the stops keeps a fast flick from skipping one.
-     `proximity` only snaps when the scroll ends close to a stop
-     (`mandatory` always does). */
-  :global(html) {
-    scroll-snap-type: y proximity;
+  /* A closed step's title: turned a quarter to read upward, with its end
+     (top-right corner) at (--x, --y): centred in the closed step, under the
+     number. -100% is the title's own length. */
+  .step-title {
+    --x: 9px;
+    --y: 72px;
+    left: var(--x);
+    top: var(--y);
+    transform-origin: 100% 0;
+    transform: translateX(-100%) rotate(-90deg);
+  }
+  /* md: bigger number (60 px tall, from 16 px down) and title (36 px), in a
+     64 px closed step. */
+  @media (width >= 48rem) {
+    .step-title {
+      --x: 14px;
+      --y: 90px;
+    }
   }
 </style>
