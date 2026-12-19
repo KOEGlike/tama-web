@@ -84,7 +84,7 @@
   <!-- Landing: text on the left, Tama on the right. -->
   <section
     id="home"
-    class="flex h-screen items-end px-6 pb-16 md:items-center md:px-16 md:pb-0"
+    class="relative flex h-screen items-end px-6 pb-16 md:items-center md:px-16 md:pb-0"
   >
     <div id="home-content" class="pointer-events-auto">
       <h1 class="leading-none">
@@ -99,8 +99,9 @@
         {HERO.body}
       </p>
       <div class="mt-8 flex flex-wrap gap-4">
+        <!-- Opens the hardware guide in the docs. -->
         <a
-          href="#pcb"
+          href={resolve("docs/guide/hardware")}
           class="glass inline-block rounded-full px-6 py-2 text-2xl transition-colors hover:border-accent hover:text-accent"
         >
           {HERO.cta}
@@ -131,6 +132,28 @@
         {HERO.hint}
       </p>
     </div>
+    <!-- Scroll-down arrow at the bottom of the first screen; fades out with
+         the hint once the page scrolls. Jumps to the steps. -->
+    <a
+      href="#pcb"
+      aria-label="Scroll down"
+      tabindex={showHint ? undefined : -1}
+      class="absolute bottom-3 left-1/2 -translate-x-1/2 p-2 text-white transition-[opacity,color] duration-200 hover:text-accent md:bottom-6
+        {showHint ? 'pointer-events-auto opacity-100' : 'opacity-0'}"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        class="size-8 md:size-10"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M5 9l7 7 7-7" />
+      </svg>
+    </a>
   </section>
 
   <!-- Steps: a stop per step (empty, they make the page scrollable) and a
