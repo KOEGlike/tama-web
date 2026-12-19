@@ -92,7 +92,7 @@ export const SECTIONS: Section[] = [
   // (+page.svelte), so Tama sweeps through without stopping.
   {
     id: "gallery",
-    frame: 60,
+    frame: 55,
     modelX: 0,
     modelY: 0,
     modelScale: 0.9,
@@ -101,7 +101,7 @@ export const SECTIONS: Section[] = [
   // FAQ on the left, Tama on the right.
   {
     id: "faq",
-    frame: 70,
+    frame: 60,
     beside: "faq-content",
     modelX: RIGHT,
     modelY: 0,

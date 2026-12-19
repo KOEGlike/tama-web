@@ -7,10 +7,13 @@
   import Footer from "./Footer.svelte";
   import { SECTIONS } from "./sections";
   import { scrollState, trackScroll } from "./scroll-state.svelte";
+  import { softSnap } from "./soft-snap";
   import { FAQ, GALLERY, HERO, NAV, STEPS, SUBMIT_URL } from "./content";
   import logo from "#lib/assets/logo.svg";
 
   $effect(trackScroll);
+  // The steps snap gently (soft-snap.ts), not with CSS like the rest.
+  $effect(() => softSnap(STEPS.map((s) => s.id)));
 
   // How open each step is (0 … 1), following the scroll: at a step's stop
   // it's fully open; between two stops the two share it, e.g. 40 % of the
@@ -151,10 +154,17 @@
   </section>
 
   <!-- Steps: a stop per step; the accordion stays on screen through all of
-       them and opens the step whose frame the intro has reached. -->
+       them and opens the step whose frame the intro has reached. No CSS
+       snap points: they snap more gently from a script (soft-snap.ts).
+       A stop's height is the scroll from it to the next one: the steps are
+       shorter than a screen, except the last, which keeps the (sticky)
+       accordion pinned until its stop. -->
   <section id="steps" aria-labelledby="steps-title" class="relative">
-    {#each STEPS as step}
-      <div id={step.id} class="h-screen snap-start snap-always"></div>
+    {#each STEPS as step, i}
+      <div
+        id={step.id}
+        class={i === STEPS.length - 1 ? "h-screen" : "h-[60vh]"}
+      ></div>
     {/each}
     <div class="absolute inset-0">
       <div
@@ -212,11 +222,14 @@
   </section>
 
   <!-- Gallery: a band of builds across the middle, over Tama. The one stop
-       the page doesn't snap to: scrolling flows past it. -->
+       the page doesn't snap to: scrolling flows past it. Shorter than a
+       screen (the intro has only a few frames left after the steps), so the
+       FAQ follows close behind; the scroll margin makes the #gallery link
+       stop with the band in the middle of the screen. -->
   <section
     id="gallery"
     aria-labelledby="gallery-title"
-    class="relative flex h-screen flex-col justify-center overflow-x-clip"
+    class="relative flex h-[60vh] scroll-mt-[20vh] flex-col justify-center overflow-x-clip"
   >
     <!-- The band and its heading, tilted by 10° together. 1.5 screens wide
          (centred) so the tilted band still reaches both edges; the section
@@ -314,9 +327,10 @@
 
 <style>
   /* Magnetic scrolling: the page comes to rest on a stop, i.e. on one of
-     the intro's key points. `snap-always` on the stops keeps a fast flick
-     from skipping one. `proximity` only snaps when the scroll ends close to
-     a stop (`mandatory` always does). */
+     the intro's key points (the steps snap more gently, from soft-snap.ts).
+     `snap-always` on the stops keeps a fast flick from skipping one.
+     `proximity` only snaps when the scroll ends close to a stop
+     (`mandatory` always does). */
   :global(html) {
     scroll-snap-type: y proximity;
   }
