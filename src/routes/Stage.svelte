@@ -9,6 +9,8 @@
   import Scene from "./Scene.svelte";
 </script>
 
-<Canvas>
+<!-- dpr: draw at the screen's pixel ratio, but at most 1.5× (a 2× or 3× screen
+     has 4 or 9 times the pixels, which lags). Higher = sharper but slower. -->
+<Canvas dpr={[1, 1.5]}>
   <Scene />
 </Canvas>
