@@ -70,8 +70,10 @@
 
 <!-- Threlte's canvas fills its parent: pin the parent to the whole window.
      Loaded separately (Stage.svelte), so the page starts before three.js
-     has downloaded; the loading screen waits for it. -->
-<div class="fixed inset-0">
+     has downloaded; the loading screen waits for it.
+     lvh = the screen height with a phone's address bar hidden: it stays the
+     same when the bar comes and goes, so the model doesn't jump in size. -->
+<div class="fixed inset-x-0 top-0 h-lvh">
   {#await import("./Stage.svelte") then { default: Stage }}
     <Stage />
   {/await}

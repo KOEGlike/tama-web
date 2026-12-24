@@ -448,9 +448,11 @@
   });
 </script>
 
-<!-- The backdrop stops the blurred edges from fading into the page's white. -->
+<!-- The backdrop stops the blurred edges from fading into the page's white.
+     lvh, like the 3D canvas (+page.svelte): no resize when a phone's address
+     bar comes and goes. -->
 <div
-  class="pointer-events-none fixed inset-0"
+  class="pointer-events-none fixed inset-x-0 top-0 h-lvh"
   style:background={DEAD_COLOR}
   aria-hidden="true"
 >
