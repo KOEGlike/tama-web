@@ -8,6 +8,10 @@
 
   The simulation and fades run on the CPU; a WebGL shader draws the cells and
   grid through the lens, so only two bytes per cell are uploaded per frame.
+  The result is blurry, so it's drawn and blurred at a low resolution
+  (PIXELS_PER_CELL) and the browser stretches it over the screen. A CSS blur
+  looks the same, but has to blur every pixel of the screen: very slow on
+  weak devices.
 -->
 <script lang="ts">
   // ---- Tweak me -------------------------------------------------------------
@@ -24,6 +28,9 @@
   const DIVIDER_TO_CELL_RATIO = 0.06;
   /** Blur radius as a fraction of the cell size (0 = sharp). */
   const BLUR_TO_CELL_RATIO = 1.05;
+  /** Drawing resolution: canvas pixels per cell (at the centre). The blur hides
+   *  the low resolution; use more if you lower BLUR_TO_CELL_RATIO a lot. */
+  const PIXELS_PER_CELL = 6;
   /** Milliseconds per generation. */
   const STEP_MS = 3000;
   /** Every time a cell changes, it picks a random fade duration in this
@@ -78,12 +85,19 @@
   const FRAGMENT = `#version 300 es
     precision highp float;
     uniform sampler2D u_shade; // cols × rows: r = shade 0..1, g = 1 for the 2nd colour
-    uniform vec2 u_res;        // canvas size, device px
-    uniform float u_cell;      // cell size at the centre, device px
-    uniform float u_line;      // grid line width, device px (0 = no grid)
+    uniform vec2 u_res;        // canvas size, canvas px
+    uniform float u_cell;      // cell size at the centre, canvas px
+    uniform float u_line;      // grid line width, in cells (0 = no grid)
     uniform float u_strength;  // fish-eye strength
     uniform vec3 u_dead, u_alive, u_alive2, u_grid;
     out vec4 o;
+
+    // How much of a pixel (centre x, width w, in cells) the grid lines cover:
+    // they're thinner than a pixel, so testing only its centre would miss them.
+    vec2 linesUpTo(vec2 x) { return floor(x) * u_line + min(fract(x), u_line); }
+    vec2 covered(vec2 x, vec2 w) {
+      return clamp((linesUpTo(x + w * 0.5) - linesUpTo(x - w * 0.5)) / w, 0.0, 1.0);
+    }
 
     void main() {
       vec2 px = vec2(gl_FragCoord.x, u_res.y - gl_FragCoord.y); // top-left origin
@@ -102,10 +116,38 @@
       vec3 colour = mix(u_dead, mix(u_alive, u_alive2, cell.g), s);
 
       if (u_line > 0.0) {
-        vec2 f = fract(cellPos) * u_cell;
-        if (f.x < u_line || f.y < u_line) colour = u_grid;
+        vec2 c = covered(cellPos, max(fwidth(cellPos), vec2(1e-4)));
+        colour = mix(colour, u_grid, 1.0 - (1.0 - c.x) * (1.0 - c.y));
       }
       o = vec4(colour, 1.0);
+    }`;
+
+  // Gaussian blur in one direction; run once sideways and once up / down.
+  // Outside the picture counts as the dead colour, so the edges fade into it.
+  const BLUR_FRAGMENT = `#version 300 es
+    precision highp float;
+    uniform sampler2D u_image;
+    uniform vec2 u_dir;    // one pixel along the blur, in texture coordinates
+    uniform float u_sigma; // blur radius, canvas px
+    uniform vec3 u_dead;
+    out vec4 o;
+
+    vec3 at(vec2 uv) {
+      vec2 inside = step(vec2(0.0), uv) * step(uv, vec2(1.0));
+      return mix(u_dead, texture(u_image, uv).rgb, inside.x * inside.y);
+    }
+
+    void main() {
+      vec2 uv = gl_FragCoord.xy / vec2(textureSize(u_image, 0));
+      vec3 sum = at(uv);
+      float total = 1.0;
+      int reach = int(ceil(u_sigma * 3.0));
+      for (int i = 1; i <= reach; i++) {
+        float w = exp(-0.5 * float(i * i) / (u_sigma * u_sigma));
+        sum += w * (at(uv + u_dir * float(i)) + at(uv - u_dir * float(i)));
+        total += 2.0 * w;
+      }
+      o = vec4(sum / total, 1.0);
     }`;
 
   let canvas: HTMLCanvasElement;
@@ -126,11 +168,16 @@
         console.error(gl!.getShaderInfoLog(s));
       return s;
     }
-    const program = gl.createProgram()!;
-    gl.attachShader(program, shader(gl.VERTEX_SHADER, VERTEX));
-    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, FRAGMENT));
-    gl.linkProgram(program);
-    gl.useProgram(program);
+    function link(fragment: string) {
+      const p = gl!.createProgram()!;
+      gl!.attachShader(p, shader(gl!.VERTEX_SHADER, VERTEX));
+      gl!.attachShader(p, shader(gl!.FRAGMENT_SHADER, fragment));
+      gl!.bindAttribLocation(p, 0, "a_pos");
+      gl!.linkProgram(p);
+      return p;
+    }
+    const program = link(FRAGMENT);
+    const blurProgram = link(BLUR_FRAGMENT);
 
     // One triangle that covers the whole screen.
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -139,18 +186,41 @@
       new Float32Array([-1, -1, 3, -1, -1, 3]),
       gl.STATIC_DRAW,
     );
-    const aPos = gl.getAttribLocation(program, "a_pos");
-    gl.enableVertexAttribArray(aPos);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    function texture() {
+      const t = gl!.createTexture();
+      gl!.bindTexture(gl!.TEXTURE_2D, t);
+      gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MIN_FILTER, gl!.NEAREST);
+      gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MAG_FILTER, gl!.NEAREST);
+      gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_WRAP_S, gl!.CLAMP_TO_EDGE);
+      gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_WRAP_T, gl!.CLAMP_TO_EDGE);
+      return t;
+    }
+    const cells = texture(); // the simulation, a texel per cell
+    // Pictures between the passes: sharp, then blurred sideways.
+    const passes = [0, 1].map(() => ({
+      image: texture(),
+      target: gl.createFramebuffer(),
+    }));
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
 
     const uniform = (name: string) => gl.getUniformLocation(program, name);
+    const blurUniform = (name: string) =>
+      gl.getUniformLocation(blurProgram, name);
+    const uDir = blurUniform("u_dir");
     const hex = (c: string) =>
       [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
+    gl.useProgram(blurProgram);
+    gl.uniform3fv(blurUniform("u_dead"), hex(DEAD_COLOR));
+    gl.uniform1i(blurUniform("u_image"), 0);
+    // At least a hair, so 0 (sharp) doesn't divide by zero.
+    gl.uniform1f(
+      blurUniform("u_sigma"),
+      Math.max(0.01, BLUR_TO_CELL_RATIO * PIXELS_PER_CELL),
+    );
+    gl.useProgram(program);
     gl.uniform3fv(uniform("u_dead"), hex(DEAD_COLOR));
     gl.uniform3fv(uniform("u_alive"), hex(ALIVE_COLOR));
     gl.uniform3fv(uniform("u_alive2"), hex(ALIVE_COLOR_2));
@@ -161,7 +231,7 @@
     // ---- Simulation state ----
     let cols = 0;
     let rows = 0;
-    let cellPx = 1; // cell size at the centre, device px (as u_cell)
+    const cellPx = PIXELS_PER_CELL; // cell size at the centre, canvas px (as u_cell)
     let grid = new Uint8Array(0);
     let next = new Uint8Array(0);
     let shade = new Float32Array(0); // 0 = dead colour … 1 = alive colour, eases toward grid
@@ -178,11 +248,8 @@
       const w = Math.round(canvas.clientWidth * dpr);
       const h = Math.round(canvas.clientHeight * dpr);
       if (w === 0 || h === 0) return;
-      canvas.width = w;
-      canvas.height = h;
-      gl!.viewport(0, 0, w, h);
 
-      // Whole device pixels keep every cell and line crisp.
+      // Sizes in device pixels: what they look like on the screen.
       const cell = Math.max(
         3,
         Math.round(Math.min(w, h) * CELL_TO_SCREEN_RATIO),
@@ -190,13 +257,38 @@
       const line = SHOW_GRID
         ? Math.max(1, Math.round(cell * DIVIDER_TO_CELL_RATIO))
         : 0;
-      gl!.uniform2f(uniform("u_res"), w, h);
-      gl!.uniform1f(uniform("u_cell"), cell);
-      cellPx = cell;
-      gl!.uniform1f(uniform("u_line"), line);
-      // CSS blur is in CSS pixels; scale it with the cell so it looks the same everywhere.
+
+      // The canvas itself is smaller: PIXELS_PER_CELL for each cell.
+      canvas.width = Math.max(1, Math.round((w / cell) * cellPx));
+      canvas.height = Math.max(1, Math.round((h / cell) * cellPx));
+      gl!.viewport(0, 0, canvas.width, canvas.height);
+      for (const { image, target } of passes) {
+        gl!.bindTexture(gl!.TEXTURE_2D, image);
+        gl!.texImage2D(
+          gl!.TEXTURE_2D,
+          0,
+          gl!.RGBA8,
+          canvas.width,
+          canvas.height,
+          0,
+          gl!.RGBA,
+          gl!.UNSIGNED_BYTE,
+          null,
+        );
+        gl!.bindFramebuffer(gl!.FRAMEBUFFER, target);
+        gl!.framebufferTexture2D(
+          gl!.FRAMEBUFFER,
+          gl!.COLOR_ATTACHMENT0,
+          gl!.TEXTURE_2D,
+          image,
+          0,
+        );
+      }
+      gl!.useProgram(program);
+      gl!.uniform2f(uniform("u_res"), canvas.width, canvas.height);
+      gl!.uniform1f(uniform("u_cell"), cellPx);
+      gl!.uniform1f(uniform("u_line"), line / cell);
       const blur = `${((cell / dpr) * BLUR_TO_CELL_RATIO).toFixed(2)}px`;
-      canvas.style.filter = `blur(${blur})`;
       // The page's panels blur what's behind them by the same amount (.glass).
       document.documentElement.style.setProperty("--life-blur", blur);
 
@@ -297,6 +389,7 @@
         bytes[i * 2] = Math.round(shade[i] * 255);
         bytes[i * 2 + 1] = tint[i] * 255;
       }
+      gl!.bindTexture(gl!.TEXTURE_2D, cells);
       gl!.texImage2D(
         gl!.TEXTURE_2D,
         0,
@@ -308,6 +401,21 @@
         gl!.UNSIGNED_BYTE,
         bytes,
       );
+      // Cells and grid → blurred sideways → blurred up / down, on the canvas.
+      const [sharp, sideways] = passes;
+      gl!.useProgram(program);
+      gl!.bindFramebuffer(gl!.FRAMEBUFFER, sharp.target);
+      gl!.drawArrays(gl!.TRIANGLES, 0, 3);
+
+      gl!.useProgram(blurProgram);
+      gl!.bindFramebuffer(gl!.FRAMEBUFFER, sideways.target);
+      gl!.bindTexture(gl!.TEXTURE_2D, sharp.image);
+      gl!.uniform2f(uDir, 1 / canvas.width, 0);
+      gl!.drawArrays(gl!.TRIANGLES, 0, 3);
+
+      gl!.bindFramebuffer(gl!.FRAMEBUFFER, null);
+      gl!.bindTexture(gl!.TEXTURE_2D, sideways.image);
+      gl!.uniform2f(uDir, 0, 1 / canvas.height);
       gl!.drawArrays(gl!.TRIANGLES, 0, 3);
     }
 
@@ -342,7 +450,7 @@
     }
 
     // ---- Cursor trail ----
-    // The cell under a point on screen (device px), through the same fish-eye
+    // The cell under a point on the canvas (canvas px), through the same fish-eye
     // as the shader, so the trail lands right under the cursor.
     function cellAt(x: number, y: number) {
       const cx = canvas.width / 2;
@@ -448,7 +556,7 @@
   });
 </script>
 
-<!-- The backdrop stops the blurred edges from fading into the page's white. -->
+<!-- The backdrop shows until the first frame is drawn (and without WebGL). -->
 <div
   class="pointer-events-none fixed inset-0"
   style:background={DEAD_COLOR}
