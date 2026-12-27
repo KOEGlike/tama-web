@@ -11,16 +11,21 @@ colour / roughness / metalness, bakes the PCB layer textures (copper, mask,
 silkscreen, paste) into one base-colour + metal/roughness texture, and exports.
 The .blend file itself is NOT modified (nothing is saved).
 
-Run (needs the pcb3d importer add-on, so use the Blender that has it):
+Usually run through `npm run export:model` (3D/export.mjs), which also regenerates
+src/routes/Tama.svelte. On its own (needs the pcb3d importer add-on, so use the
+Blender that has it):
     ~/Applications/blender-5.1.2-linux-x64/blender -b 3D/tama.blend --python 3D/export_glb.py
 """
 
 import os
+import sys
 
 import bpy
 import numpy as np
 
-OUT = os.path.join(os.path.dirname(bpy.data.filepath), "..", "static", "tama.glb")
+# Output path: the argument after "--" if there is one (3D/export.mjs passes it).
+OUT = (sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv
+       else os.path.join(os.path.dirname(bpy.data.filepath), "..", "static", "tama.glb"))
 PCB_TEX_SCALE = 0.5  # PCB texture resolution relative to the source layer images
 MERGED_ANIMATION = "intro"  # clip name for all keyframed objects (see merge_loose_actions)
 # The scene the page shows. The .blend has others (e.g. "Loading"), and it opens
