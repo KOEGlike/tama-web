@@ -3,7 +3,7 @@ import type { asset } from "$app/paths";
 /**
  * The page's text. The scroll stops (frames, where the model sits) are in
  * sections.ts; a step's `id` must match its stop there.
- * Text marked "Filler" and the gallery entries are placeholders.
+ * Text marked "Filler" is a placeholder.
  */
 
 export const HERO = {
@@ -49,65 +49,66 @@ export const STEPS: Step[] = [
   },
 ];
 
-/** This site's source code. */
-export const SOURCE_URL = "https://github.com/KOEGlike/tama-web";
-
 export type Build = {
   project: string;
   creator: string;
-  age: number;
-  country: string;
+  /** Left out of the card when unknown. */
+  age?: number;
+  country?: string;
   /** The project's repository: clicking the card opens it (new tab). */
   repo: string;
-  /** A photo in static/ (e.g. "gallery/pocket-pal.jpg": checked, so it
+  /** A photo in static/ (e.g. "gallery/blobfi.webp": checked, so it
    *  must exist). Without one, the card shows a pixel face. */
   image?: Parameters<typeof asset>[0];
 };
 
-/** Placeholders: replace with real builds (the repos point at this site's
- *  own for now). */
+/** Built projects from Fallout. Photos (640x480), ages and countries come
+ *  from each project's repo. */
 export const GALLERY: Build[] = [
   {
-    project: "Pocket Pal",
-    creator: "Jane Doe",
-    age: 16,
-    country: "Hungary",
-    repo: SOURCE_URL,
+    project: "Hanagotchi",
+    creator: "Lina",
+    age: 14,
+    repo: "https://github.com/linalg137/hanagotchi",
+    image: "gallery/hanagotchi.webp",
   },
   {
-    project: "Bitbuddy",
-    creator: "John Doe",
-    age: 15,
-    country: "Canada",
-    repo: SOURCE_URL,
+    project: "Blobfi",
+    creator: "Anvar",
+    repo: "https://github.com/Anvarys/blobfi",
+    image: "gallery/blobfi.webp",
   },
   {
-    project: "Tama Mk II",
-    creator: "Alex Doe",
+    project: "PetPad",
+    creator: "Videocraft",
+    age: 18,
+    country: "USA",
+    repo: "https://github.com/Videocraft10/PetPad",
+    image: "gallery/petpad.webp",
+  },
+  {
+    project: "Tamagotchi",
+    creator: "Raghav",
     age: 17,
     country: "India",
-    repo: SOURCE_URL,
+    repo: "https://github.com/Ragh7av/Tamagotchi",
+    image: "gallery/tamagotchi-raghav.webp",
   },
   {
-    project: "Glowpet",
-    creator: "Sam Doe",
-    age: 14,
-    country: "Brazil",
-    repo: SOURCE_URL,
-  },
-  {
-    project: "Pixel Pup",
-    creator: "Kim Doe",
-    age: 18,
-    country: "Japan",
-    repo: SOURCE_URL,
-  },
-  {
-    project: "Desk Friend",
-    creator: "Lee Doe",
+    project: "Tamagotchi",
+    creator: "Ayush",
     age: 16,
-    country: "Kenya",
-    repo: SOURCE_URL,
+    country: "Australia",
+    repo: "https://github.com/Ayush09S/Tamagotchi",
+    image: "gallery/tamagotchi-ayush.webp",
+  },
+  {
+    project: "Tamagotchi",
+    creator: "Tirthak",
+    age: 17,
+    country: "India",
+    repo: "https://github.com/Tirthak-bot/Tamagotchi",
+    image: "gallery/tamagotchi-tirthak.webp",
   },
 ];
 

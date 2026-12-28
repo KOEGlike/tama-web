@@ -270,7 +270,9 @@
                   </div>
                   <h3 class="mt-3 text-2xl font-bold">{build.project}</h3>
                   <p class="text-xl text-neutral-300">
-                    {build.creator}, {build.age}, {build.country}
+                    {[build.creator, build.age, build.country]
+                      .filter(Boolean)
+                      .join(", ")}
                   </p>
                 </a>
               </li>
