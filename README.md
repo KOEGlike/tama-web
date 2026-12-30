@@ -18,3 +18,8 @@ npm run build    # static site in build/
 - `src/routes/content.ts`: the landing page's text
 - `src/lib/docs/`: the docs, as markdown
 - `AGENTS.md`: how everything else works, including exporting the 3D model
+
+## AI Declaration
+
+AI was heavily used in the development of the website.
+All the custom assets and animations were made by hand in blender.
